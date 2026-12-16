@@ -1,0 +1,20 @@
+{
+  "name": "elite-grade9-homework",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Elite School - Grade 9 homework PWA with Dabdoub the study bear",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/parser.test.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "pg-mem": "^3.0.14",
+    "qrcode": "^1.5.4"
+  }
+}

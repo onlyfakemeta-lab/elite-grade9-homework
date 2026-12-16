@@ -1,0 +1,30 @@
+# Render Blueprint: one web service + one Postgres database shared by all students.
+databases:
+  - name: elite-hw-db
+    plan: free            # free Postgres expires after ~30 days on Render; use "basic-256mb" for a real launch
+    databaseName: elite_hw
+    user: elite_hw
+
+services:
+  - type: web
+    name: elite-grade9-homework
+    runtime: node
+    plan: free            # free web services sleep when idle; use "starter" for always-on
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        fromDatabase:
+          name: elite-hw-db
+          property: connectionString
+      - key: ADMIN_TOKEN
+        generateValue: true      # find the generated value in Render dashboard > Environment
+      - key: ANTHROPIC_API_KEY
+        sync: false              # you will be asked to paste it during setup (kept secret)
+      - key: AI_MODEL
+        value: claude-sonnet-5-5
+      - key: PRICE_SYP
+        value: "1000"
