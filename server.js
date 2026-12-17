@@ -11,7 +11,19 @@ const reminders = require('./lib/reminders');
 const { q, one, getSetting, setSetting } = db;
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '6mb' }));
+app.use(express.json({ limit: '4mb' })); // Vercel request bodies are capped at ~4.5MB
+
+// Serverless (Vercel): initialise the DB lazily on the first request of each cold start.
+const ON_VERCEL = !!process.env.VERCEL;
+let ready = null;
+if (ON_VERCEL) {
+  app.use((req, res, next) => {
+    ready = ready || db.init().then(() => {
+      if (!process.env.ADMIN_TOKEN) console.warn('[warn] ADMIN_TOKEN not set');
+    });
+    ready.then(() => next(), err => { ready = null; next(err); });
+  });
+}
 
 const PRICE = Number(process.env.PRICE_SYP || 1000);
 const TRIAL_DAYS = 7;
@@ -357,12 +369,14 @@ app.use((err, req, res, next) => { // eslint-disable-line
   res.status(err.status || 500).json({ error: 'server', message: err.type === 'entity.too.large' ? 'الملف كبير جداً.' : 'صار خطأ بالخادم، جرّب مرة ثانية.' });
 });
 
-const port = Number(process.env.PORT || 3000);
-db.init().then(() => {
-  if (!process.env.ADMIN_TOKEN) console.warn('[warn] ADMIN_TOKEN غير مضبوط — صفحة الإدارة معطّلة.');
-  if (db.inMemory) console.warn('[warn] DATABASE_URL غير مضبوط — قاعدة بيانات مؤقتة بالذاكرة (للتجربة فقط).');
-  if (!process.env.ANTHROPIC_API_KEY) console.warn('[warn] ANTHROPIC_API_KEY غير مضبوط — الدبدوب يستخدم ردوداً محلية محدودة.');
-  app.listen(port, () => console.log(`Elite Homework running on :${port}`));
-}).catch(e => { console.error('DB init failed', e); process.exit(1); });
+if (!ON_VERCEL) {
+  const port = Number(process.env.PORT || 3000);
+  db.init().then(() => {
+    if (!process.env.ADMIN_TOKEN) console.warn('[warn] ADMIN_TOKEN غير مضبوط — صفحة الإدارة معطّلة.');
+    if (db.inMemory) console.warn('[warn] DATABASE_URL غير مضبوط — قاعدة بيانات مؤقتة بالذاكرة (للتجربة فقط).');
+    if (!process.env.ANTHROPIC_API_KEY) console.warn('[warn] ANTHROPIC_API_KEY غير مضبوط — الدبدوب يستخدم ردوداً محلية محدودة.');
+    app.listen(port, () => console.log(`Elite Homework running on :${port}`));
+  }).catch(e => { console.error('DB init failed', e); process.exit(1); });
+}
 
 module.exports = app;
