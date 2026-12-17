@@ -203,7 +203,7 @@ app.post('/api/tts', needUser, needAccess, auth.rateLimit('tts', 60, 60000), wra
   const text = String(req.body.text || '').trim();
   if (!text) return res.status(400).json({ error: 'empty' });
   if (!ai.ttsEnabled()) return res.status(501).json({ error: 'tts_unavailable' });
-  const r = await ai.speak(text);
+  const r = await ai.speak(text, req.user.gender);
   if (!r) return res.status(502).json({ error: 'tts_failed' });
   res.set('Cache-Control', 'no-store').type(r.mime).send(r.buf);
 }));
