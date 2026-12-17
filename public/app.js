@@ -61,7 +61,10 @@ const S = {
   token: localStorage.getItem('dbt') || '', me: null, cfg: { price: 1000, waEnabled: false },
   hw: [], teachers: null, chat: [], tab: 'bear', cardIdx: 0,
   filterSubj: 'الكل', filterStat: 'all', deferredInstall: null,
+  lang: localStorage.getItem('lang') || 'ar',
 };
+document.documentElement.lang = S.lang;
+document.documentElement.dir = S.lang === 'en' ? 'ltr' : 'rtl';
 let adminToken = sessionStorage.getItem('dba') || '';
 
 async function api(path, { method = 'GET', body, admin } = {}) {
@@ -334,27 +337,56 @@ function showInstallHelp() {
   document.body.append(modal);
 }
 
+// ---------- language -------------------------------------------------------------------------------
+const I18N = {
+  ar: {
+    tab_bear: 'المساعد', tab_hw: 'الواجبات', tab_teachers: 'الأساتذة', tab_wa: 'واتساب', tab_account: 'حسابي', tab_admin: 'الإدارة',
+    account_title: 'حسابي', f_name: 'الاسم', f_email: 'البريد', f_streak: 'سلسلة الإنجاز', streak_days: n => `${n} يوم`,
+    subscription: 'الاشتراك', monthly_sub: 'الاشتراك الشهري', subscribe_now: 'اشترك الآن',
+    reminders: 'التذكيرات', enable_reminders: 'فعّل تذكيرات الواجبات', reminder_time: 'وقت التذكير', preview_reminder: 'معاينة التذكير',
+    install_app: 'تنزيل التطبيق', install_desc: 'ثبّت المساعد على شاشة جوالك ليفتح مثل أي تطبيق.', install_how: 'طريقة التثبيت',
+    logout: 'تسجيل الخروج', language: 'اللغة', lang_note: 'تُغيّر هذه القائمة لغة القوائم والأزرار. محادثتك مع المساعد الدراسي تبقى بالعربية.',
+  },
+  en: {
+    tab_bear: 'Assistant', tab_hw: 'Homework', tab_teachers: 'Teachers', tab_wa: 'WhatsApp', tab_account: 'Account', tab_admin: 'Admin',
+    account_title: 'My Account', f_name: 'Name', f_email: 'Email', f_streak: 'Streak', streak_days: n => `${n} day${n === 1 ? '' : 's'}`,
+    subscription: 'Subscription', monthly_sub: 'Monthly subscription', subscribe_now: 'Subscribe now',
+    reminders: 'Reminders', enable_reminders: 'Enable homework reminders', reminder_time: 'Reminder time', preview_reminder: 'Preview reminder',
+    install_app: 'Install app', install_desc: 'Install the assistant on your phone screen to open it like any app.', install_how: 'How to install',
+    logout: 'Log out', language: 'Language', lang_note: 'This only changes menus and buttons. Your chat with the study assistant stays in Arabic.',
+  },
+};
+function t(key, ...args) {
+  const d = I18N[S.lang] && I18N[S.lang][key] !== undefined ? I18N[S.lang][key] : I18N.ar[key];
+  return typeof d === 'function' ? d(...args) : d;
+}
+function setLang(l) {
+  S.lang = l; localStorage.setItem('lang', l);
+  document.documentElement.lang = l; document.documentElement.dir = l === 'en' ? 'ltr' : 'rtl';
+  renderApp();
+}
+
 // ---------- shell / tabs ---------------------------------------------------------------------------
 const TABS = [
-  { id: 'bear', label: 'المساعد' }, { id: 'hw', label: 'الواجبات', ic: 'hw' }, { id: 'teachers', label: 'الأساتذة', ic: 'teachers' },
-  { id: 'wa', label: 'واتساب', ic: 'wa' }, { id: 'account', label: 'حسابي', ic: 'account' }, { id: 'admin', label: 'الإدارة', ic: 'admin' },
+  { id: 'bear', key: 'tab_bear' }, { id: 'hw', key: 'tab_hw', ic: 'hw' }, { id: 'teachers', key: 'tab_teachers', ic: 'teachers' },
+  { id: 'wa', key: 'tab_wa', ic: 'wa' }, { id: 'account', key: 'tab_account', ic: 'account' }, { id: 'admin', key: 'tab_admin', ic: 'admin' },
 ];
 
 function Shell() {
   const content = h('div', { class: 'content', id: 'content' });
   const bar = h('div', { class: 'in' });
-  const fab = h('button', { class: 'fab', 'aria-label': 'المساعد', onclick: () => go('bear') }, bearImg(''));
+  const fab = h('button', { class: 'fab', 'aria-label': t('tab_bear'), onclick: () => go('bear') }, bearImg(''));
   function drawBar() {
-    bar.replaceChildren(...TABS.map(t => h('button', { class: 'tab' + (S.tab === t.id ? ' on' : ''), onclick: () => go(t.id), 'aria-label': t.label },
-      t.id === 'bear' ? bearImg('') : icon(t.ic), h('span', null, t.label),
-      t.id === 'hw' && pending().length ? h('span', { class: 'badge' }, pending().length) : null)));
+    bar.replaceChildren(...TABS.map(tb => h('button', { class: 'tab' + (S.tab === tb.id ? ' on' : ''), onclick: () => go(tb.id), 'aria-label': t(tb.key) },
+      tb.id === 'bear' ? bearImg('') : icon(tb.ic), h('span', null, t(tb.key)),
+      tb.id === 'hw' && pending().length ? h('span', { class: 'badge' }, pending().length) : null)));
     fab.classList.toggle('hidden', ['bear', 'admin', 'wa'].includes(S.tab));
   }
   function draw() { drawBar(); content.replaceChildren(TabContent()); window.scrollTo(0, 0); }
-  window.__go = (t) => { S.tab = t; draw(); syncHw(); };
+  window.__go = (tabId) => { S.tab = tabId; draw(); syncHw(); };
   window.__redraw = draw;
   window.__drawBar = drawBar;
-  function go(t) { window.__go(t); }
+  function go(tabId) { window.__go(tabId); }
   draw();
   return h('div', { class: 'shell' }, content, fab, h('nav', { class: 'tabbar', 'aria-label': 'التنقل' }, bar));
 }
@@ -800,25 +832,30 @@ function AccountTab() {
   const enabled = h('input', { type: 'checkbox', checked: S.me.remindEnabled });
   async function saveRem() { try { await api('/me/reminders', { method: 'POST', body: { enabled: enabled.checked, time: time.value } }); S.me.remindEnabled = enabled.checked; S.me.remindTime = time.value; } catch (e) { alert(e.message); } }
   enabled.onchange = saveRem; time.onchange = saveRem;
-  return h('div', null, h('h2', null, 'حسابي'),
-    h('div', { class: 'card' }, h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'الاسم'), h('b', null, S.me.name)),
-      h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'البريد'), h('bdi', { class: 'ltr' }, S.me.email)),
-      h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'سلسلة الإنجاز'), h('b', null, `${S.me.streak} يوم`))),
-    h('div', { class: 'card' }, h('h3', null, 'الاشتراك'),
+  return h('div', null, h('h2', null, t('account_title')),
+    h('div', { class: 'card' }, h('div', { class: 'kv' }, h('span', { class: 'muted' }, t('f_name')), h('b', null, S.me.name)),
+      h('div', { class: 'kv' }, h('span', { class: 'muted' }, t('f_email')), h('bdi', { class: 'ltr' }, S.me.email)),
+      h('div', { class: 'kv' }, h('span', { class: 'muted' }, t('f_streak')), h('b', null, t('streak_days', S.me.streak)))),
+    h('div', { class: 'card' }, h('h3', null, t('language')),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn' + (S.lang === 'ar' ? ' primary' : ''), onclick: () => setLang('ar') }, 'العربية'),
+        h('button', { class: 'btn' + (S.lang === 'en' ? ' primary' : ''), onclick: () => setLang('en') }, 'English')),
+      h('p', { class: 'muted small', style: 'margin-top:8px' }, t('lang_note'))),
+    h('div', { class: 'card' }, h('h3', null, t('subscription')),
       h('div', { class: 'note ' + (a.status === 'expired' ? 'bad' : 'info') }, statusLine),
-      h('div', { class: 'kv' }, h('span', null, 'الاشتراك الشهري'), h('b', null, `${S.cfg.price.toLocaleString('en')} ليرة`)),
-      a.status !== 'subscribed' && h('button', { class: 'btn primary block', style: 'margin-top:10px', onclick: showPaymentPlaceholder }, 'اشترك الآن')),
-    h('div', { class: 'card' }, h('h3', null, 'التذكيرات'),
-      h('label', { class: 'row' }, enabled, 'فعّل تذكيرات الواجبات'),
-      h('div', { class: 'row', style: 'margin-top:8px' }, h('span', null, 'وقت التذكير'), time),
+      h('div', { class: 'kv' }, h('span', null, t('monthly_sub')), h('b', null, `${S.cfg.price.toLocaleString('en')} ${S.lang === 'en' ? 'SYP' : 'ليرة'}`)),
+      a.status !== 'subscribed' && h('button', { class: 'btn primary block', style: 'margin-top:10px', onclick: showPaymentPlaceholder }, t('subscribe_now'))),
+    h('div', { class: 'card' }, h('h3', null, t('reminders')),
+      h('label', { class: 'row' }, enabled, t('enable_reminders')),
+      h('div', { class: 'row', style: 'margin-top:8px' }, h('span', null, t('reminder_time')), time),
       h('button', { class: 'btn sm', style: 'margin-top:10px', onclick: async () => {
         try { const r = await api('/reminders/preview'); prev.replaceChildren(...r.preview.map(p => h('div', { class: 'note info' }, h('b', null, p.when + ' — '), p.text)), h('div', { class: 'small muted' }, 'هذه معاينة داخل التطبيق فقط؛ لا يتم إرسال أي رسالة حقيقية الآن. الإرسال عبر واتساب سيُفعَّل لاحقاً بموافقة الطالب وولي الأمر.')); }
         catch (e) { prev.replaceChildren(h('div', { class: 'note bad' }, e.message)); }
-      } }, 'معاينة التذكير'), prev),
-    h('div', { class: 'card' }, h('h3', null, 'تنزيل التطبيق'),
-      h('p', { class: 'muted small' }, 'ثبّت المساعد على شاشة جوالك ليفتح مثل أي تطبيق.'),
-      h('button', { class: 'btn block', onclick: showInstallHelp }, 'طريقة التثبيت')),
-    h('button', { class: 'btn danger block', onclick: logout }, 'تسجيل الخروج'));
+      } }, t('preview_reminder')), prev),
+    h('div', { class: 'card' }, h('h3', null, t('install_app')),
+      h('p', { class: 'muted small' }, t('install_desc')),
+      h('button', { class: 'btn block', onclick: showInstallHelp }, t('install_how'))),
+    h('button', { class: 'btn danger block', onclick: logout }, t('logout')));
 }
 
 // ---------- admin ---------------------------------------------------------------------------------------------------------
