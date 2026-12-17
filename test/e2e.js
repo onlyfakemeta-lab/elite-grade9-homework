@@ -62,18 +62,18 @@ const FAKE_SPEECH = () => {
   ok(true, 'free chat lists homework one by one');
 
   // --- explain + done via homework tab ---
-  await page.click('.tab:has-text("الواجبات")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("الواجبات")');
   await page.waitForSelector('.hwitem button:has-text("اشرحلي")');
   await page.click('.hwitem button:has-text("اشرحلي") >> nth=0');
   await page.waitForSelector('.msg:not(.me):not(.typing) .b:has-text("خطوة")', { timeout: 8000 });
   ok(true, 'explain button gets a step-by-step reply');
-  await page.click('.tab:has-text("الواجبات")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("الواجبات")');
   await page.click('.hwitem .chk >> nth=0');
   await page.waitForSelector('.hwitem.done');
   ok(true, 'mark done from homework tab');
 
   // --- voice call ---
-  await page.click('.tab:has-text("المساعد")');
+  await page.click('.backbtn');
   await page.click('.callicon');
   await page.waitForSelector('.call');
   await page.evaluate(() => {
@@ -97,19 +97,19 @@ const FAKE_SPEECH = () => {
   ok(!(await page.isVisible('.call')), 'call ends');
 
   // --- tabs ---
-  await page.click('.tab:has-text("الواجبات")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("الواجبات")');
   ok(await page.isVisible('text=Spelling Bee') || await page.isVisible('text=كويز'), 'homework tab lists items');
   await page.screenshot({ path: `${OUT}/m4-homework.png` });
-  await page.click('.tab:has-text("الأساتذة")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("الأساتذة")');
   await page.waitForSelector('text=Hasanain Chekhyor');
   ok(true, 'teachers tab shows Hasanain Chekhyor');
   await page.screenshot({ path: `${OUT}/m5-teachers.png` });
-  await page.click('.tab:has-text("واتساب")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("واتساب")');
   await page.waitForSelector('text=رقم واتساب التطبيق لسا ما تفعّل');
   ok((await page.locator('.qrbox').count()) === 0, 'WhatsApp: no number -> message and NO fake QR');
 
   // --- admin ---
-  await page.click('.tab:has-text("الإدارة")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("الإدارة")');
   await page.fill('input[placeholder="رمز الإدارة"]', 'wrong'); await page.keyboard.press('Enter');
   await page.waitForSelector('text=رمز الإدارة غير صحيح');
   ok(true, 'admin rejects wrong token');
@@ -131,18 +131,18 @@ const FAKE_SPEECH = () => {
   ok(!/0933123456/.test(reviewText) && /••••/.test(reviewText), 'phone number masked');
   await page.screenshot({ path: `${OUT}/m6-admin-review.png` });
   // student must NOT see candidates before approval
-  await page.click('.tab:has-text("الواجبات")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("الواجبات")');
   ok(!(await page.isVisible('text=حل تمارين الصفحة')), 'unapproved candidate hidden from students');
-  await page.click('.tab:has-text("الإدارة")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("الإدارة")');
   await page.click('button.chip:has-text("مراجعة")');
   page.once('dialog', d => d.accept());
   await page.click('button:has-text("نشر الكل")');
   await page.waitForSelector('text=لا يوجد مرشّحات');
-  await page.click('.tab:has-text("الواجبات")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("الواجبات")');
   ok(await page.waitForSelector('text=حل تمارين الصفحة', { timeout: 5000 }).then(() => true, () => false), 'after approval homework appears for students (auto-sync)');
 
   // settings: wa number
-  await page.click('.tab:has-text("الإدارة")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("الإدارة")');
   await page.click('button.chip:has-text("الإعدادات")');
   await page.fill('input[placeholder="+9639XXXXXXXX"]', '12345'); await page.click('button:has-text("حفظ الإعدادات")');
   await page.waitForSelector('text=رقم واتساب غير صحيح');
@@ -150,7 +150,7 @@ const FAKE_SPEECH = () => {
   await page.fill('input[placeholder="+9639XXXXXXXX"]', '+963 933 000 111');
   await page.fill('input[placeholder="https://chat.whatsapp.com/…"]', 'https://chat.whatsapp.com/AbCdEfGhIjKl123456'); await page.click('button:has-text("حفظ الإعدادات")');
   await page.waitForSelector('text=تم الحفظ');
-  await page.click('.tab:has-text("واتساب")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("واتساب")');
   await page.waitForSelector('.qrbox svg');
   const href = await page.getAttribute('a:has-text("افتح واتساب")', 'href');
   ok(/^https:\/\/wa\.me\/963933000111\?text=/.test(href), 'wa.me link generated: ' + href.slice(0, 40));
@@ -158,7 +158,7 @@ const FAKE_SPEECH = () => {
   await page.screenshot({ path: `${OUT}/m7-wa.png` });
 
   // --- account / logout / login / duplicate email ---
-  await page.click('.tab:has-text("حسابي")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("حسابي")');
   await page.waitForSelector('text=أسبوع تجريبي مجاني');
   ok(await page.isVisible('text=باقي 7 أيام'), 'account: 7-day trial shown');
   await page.click('button:has-text("معاينة التذكير")');
@@ -177,9 +177,9 @@ const FAKE_SPEECH = () => {
   ok((await page.inputValue('input[type=email]')) === email, 'login prefilled with the email');
   await page.fill('input[type=password]', 'secret123'); await page.click('form button[type=submit]');
   await page.waitForSelector('input[placeholder="اسأل المساعد أي شي…"]');
-  await page.click('.tab:has-text("حسابي")');
+  await page.click('.iconbtn[aria-label="المزيد"]'); await page.click('.menuitem:has-text("حسابي")');
   ok(await page.isVisible('text=سلسلة الإنجاز'), 'login works; streak remembered');
-  await page.click('.tab:has-text("المساعد")');
+  await page.click('.backbtn');
   // same email + correct password via register => straight in
   const r = await page.evaluate(async e => (await fetch('/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x y', email: e, password: 'secret123', gender: 'girl' }) })).json(), email);
   ok(r.existing === true && !!r.token, 'register with existing email + correct password logs in directly');

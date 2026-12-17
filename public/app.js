@@ -367,28 +367,45 @@ function setLang(l) {
 }
 
 // ---------- shell / tabs ---------------------------------------------------------------------------
+// Everything except the chat ("bear") lives behind the "⋯" menu, so the main screen stays a plain,
+// ChatGPT-style single view with nothing else competing for attention.
 const TABS = [
   { id: 'bear', key: 'tab_bear' }, { id: 'hw', key: 'tab_hw', ic: 'hw' }, { id: 'teachers', key: 'tab_teachers', ic: 'teachers' },
   { id: 'wa', key: 'tab_wa', ic: 'wa' }, { id: 'account', key: 'tab_account', ic: 'account' }, { id: 'admin', key: 'tab_admin', ic: 'admin' },
 ];
+const MENU_TABS = TABS.filter(tb => tb.id !== 'bear');
+
+function openMenu() {
+  const sheet = h('div', { class: 'sheet menusheet' },
+    h('h2', null, 'المزيد'),
+    MENU_TABS.map(tb => h('button', { class: 'menuitem', onclick: () => { modal.remove(); window.__go(tb.id); } },
+      icon(tb.ic), h('span', { class: 'grow' }, t(tb.key)),
+      tb.id === 'hw' && pending().length ? h('span', { class: 'badge static' }, pending().length) : null)));
+  const modal = h('div', { class: 'modal', onclick: e => { if (e.target === modal) modal.remove(); } }, sheet);
+  document.body.append(modal);
+}
 
 function Shell() {
   const content = h('div', { class: 'content', id: 'content' });
-  const bar = h('div', { class: 'in' });
-  const fab = h('button', { class: 'fab', 'aria-label': t('tab_bear'), onclick: () => go('bear') }, bearImg(''));
-  function drawBar() {
-    bar.replaceChildren(...TABS.map(tb => h('button', { class: 'tab' + (S.tab === tb.id ? ' on' : ''), onclick: () => go(tb.id), 'aria-label': t(tb.key) },
-      tb.id === 'bear' ? bearImg('') : icon(tb.ic), h('span', null, t(tb.key)),
-      tb.id === 'hw' && pending().length ? h('span', { class: 'badge' }, pending().length) : null)));
-    fab.classList.toggle('hidden', ['bear', 'admin', 'wa'].includes(S.tab));
+  const header = h('div', { class: 'topbar' });
+  function drawHeader() {
+    header.replaceChildren(
+      S.tab === 'bear'
+        ? h('div', { class: 'row', style: 'justify-content:space-between' },
+            h('div', { class: 'row' }, bearImg('topav'), h('b', null, t('tab_bear'))),
+            h('button', { class: 'iconbtn', 'aria-label': 'المزيد', onclick: openMenu }, '⋯'))
+        : h('div', { class: 'row', style: 'justify-content:space-between' },
+            h('button', { class: 'iconbtn backbtn', 'aria-label': 'رجوع', onclick: () => go('bear') }, '‹'),
+            h('b', null, t(TABS.find(tb => tb.id === S.tab).key)),
+            h('button', { class: 'iconbtn', 'aria-label': 'المزيد', onclick: openMenu }, '⋯')));
   }
-  function draw() { drawBar(); content.replaceChildren(TabContent()); window.scrollTo(0, 0); }
+  function draw() { drawHeader(); content.replaceChildren(TabContent()); window.scrollTo(0, 0); }
   window.__go = (tabId) => { S.tab = tabId; draw(); syncHw(); };
   window.__redraw = draw;
-  window.__drawBar = drawBar;
+  window.__drawBar = drawHeader;
   function go(tabId) { window.__go(tabId); }
   draw();
-  return h('div', { class: 'shell' }, content, fab, h('nav', { class: 'tabbar', 'aria-label': 'التنقل' }, bar));
+  return h('div', { class: 'shell' }, h('nav', { class: 'topbar-wrap' }, header), content);
 }
 
 function TabContent() {
