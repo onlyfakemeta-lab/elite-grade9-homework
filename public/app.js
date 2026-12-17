@@ -945,7 +945,7 @@ function AdSettings(body, ov, redraw) {
       h('a', { class: 'small', href: ov.waLink, target: '_blank', rel: 'noopener' }, 'تجربة الرابط')) : h('div', { class: 'note info' }, 'أدخل رقم واتساب التطبيق واحفظ، وسيظهر هنا رمز QR كما يراه الطلاب.'),
     AdLink(ov, redraw),
     h('div', { class: 'card small muted' },
-      h('div', null, 'الذكاء الاصطناعي: ', h('b', null, ov.aiProvider === 'gemini' ? 'Gemini (نص وصوت)' : ov.aiProvider === 'claude' ? 'Claude (نص فقط)' : 'غير مربوط — أضف GEMINI_API_KEY')),
+      h('div', null, 'الذكاء الاصطناعي: ', h('b', null, { openai: 'OpenAI (نص وصوت)', gemini: 'Gemini (نص وصوت)', claude: 'Claude (نص فقط)' }[ov.aiProvider] || 'غير مربوط — أضف OPENAI_API_KEY أو GEMINI_API_KEY')),
       h('div', null, 'قاعدة البيانات: ', h('b', null, ov.memoryDb ? 'مؤقتة' : 'PostgreSQL'))));
 }
 

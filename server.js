@@ -59,7 +59,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true, memoryDb: db.inMemory 
 
 app.get('/api/config', wrap(async (req, res) => {
   const num = await getSetting('wa_number', '');
-  res.json({ price: PRICE, currency: 'ليرة', trialDays: TRIAL_DAYS, waEnabled: !!num, refreshMinutes: 10, aiEnabled: ai.aiEnabled(), geminiVoice: ai.geminiEnabled() });
+  res.json({ price: PRICE, currency: 'ليرة', trialDays: TRIAL_DAYS, waEnabled: !!num, refreshMinutes: 10, aiEnabled: ai.aiEnabled(), geminiVoice: ai.voiceEnabled() });  // field kept as geminiVoice for the frontend; true for any voice-capable provider
 }));
 
 // ---------- register / login -------------------------------------------------
@@ -185,7 +185,7 @@ app.post('/api/chat', needUser, needAccess, auth.rateLimit('chat', 60, 60000), w
 
 // Voice turn: the browser records a short clip; Gemini hears it and answers (works on any device with a mic).
 app.post('/api/voice', needUser, needAccess, auth.rateLimit('voice', 40, 60000), wrap(async (req, res) => {
-  if (!ai.geminiEnabled()) return res.status(501).json({ error: 'voice_unavailable', message: 'الصوت المتقدم غير مفعّل على الخادم.' });
+  if (!ai.voiceEnabled()) return res.status(501).json({ error: 'voice_unavailable', message: 'الصوت المتقدم غير مفعّل على الخادم.' });
   const mime = String(req.body.mime || '').split(';')[0];
   const data = String(req.body.audio || '');
   if (!/^audio\/(webm|ogg|mp4|mpeg|wav|x-m4a|aac|m4a)$/.test(mime) || data.length < 200 || data.length > 3500000) {
@@ -202,7 +202,7 @@ app.post('/api/voice', needUser, needAccess, auth.rateLimit('voice', 40, 60000),
 app.post('/api/tts', needUser, needAccess, auth.rateLimit('tts', 60, 60000), wrap(async (req, res) => {
   const text = String(req.body.text || '').trim();
   if (!text) return res.status(400).json({ error: 'empty' });
-  if (!ai.geminiEnabled()) return res.status(501).json({ error: 'tts_unavailable' });
+  if (!ai.voiceEnabled()) return res.status(501).json({ error: 'tts_unavailable' });
   const wav = await ai.speak(text);
   if (!wav) return res.status(502).json({ error: 'tts_failed' });
   res.set('Cache-Control', 'no-store').type('audio/wav').send(wav);
@@ -329,7 +329,7 @@ async function adminOverview() {
     waLink: num ? waLink(num) : null,
     waSvg: num ? await QRCode.toString(waLink(num), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) : null,
     link: await linkInfo(), autoPublish: (await getSetting('auto_publish', '0')) === '1',
-    aiProvider: ai.geminiEnabled() ? 'gemini' : ai.claudeEnabled() ? 'claude' : null,
+    aiProvider: ai.activeProvider(),
     aiEnabled: ai.aiEnabled(), memoryDb: db.inMemory,
   };
 }

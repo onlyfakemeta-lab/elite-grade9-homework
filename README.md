@@ -32,9 +32,11 @@ node scripts/make-icons.js     # يعيد توليد أيقونات التثبي
 - تذكيرات واتساب الرسمية: `lib/reminders.js` (WhatsApp Business API، رقم مخصص، موافقة، قوالب معتمدة).
 
 ## الذكاء الاصطناعي والصوت
-- `GEMINI_API_KEY` (من Google AI Studio): نص + فهم الصوت + نطق عربي من الخادم (يعمل على كل الأجهزة).
-- بدونه: يُستخدم `ANTHROPIC_API_KEY` للنص فقط، وإلا ردود محلية محدودة. الصوت يرجع لميكروفون ونطق المتصفح.
-- اختياري: `GEMINI_MODEL` (الافتراضي `gemini-flash-latest`)، `GEMINI_TTS_MODEL`، `GEMINI_VOICE`.
+الترتيب: OpenAI ثم Gemini ثم Claude ثم ردود محلية محدودة. أول مفتاح موجود هو المستخدم.
+- `OPENAI_API_KEY`: نص + فهم الصوت (gpt-4o-transcribe) + نطق (gpt-4o-mini-tts، الصوت `shimmer` افتراضياً). اختياري: `OPENAI_MODEL`، `OPENAI_STT_MODEL`، `OPENAI_TTS_MODEL`، `OPENAI_VOICE`.
+- `GEMINI_API_KEY` (من Google AI Studio): نص + فهم الصوت + نطق عربي من الخادم. اختياري: `GEMINI_MODEL`، `GEMINI_TTS_MODEL`، `GEMINI_VOICE` (الافتراضي `Sulafat`).
+- `ANTHROPIC_API_KEY`: نص فقط، كحل أخير. بدون أي مفتاح: ردود محلية محدودة، والصوت يرجع لميكروفون ونطق المتصفح.
+- كل مزوّد يحتاج فوترة أو رصيد فعّال من حسابه (منفصل عن أي اشتراك استهلاكي مثل Gemini Advanced أو ChatGPT Plus).
 
 ## بوت واتساب الرسمي (Cloud API)
 متغيرات البيئة: `WA_VERIFY_TOKEN` (أي نص تختاره)، `WA_APP_SECRET`، `WA_ACCESS_TOKEN`، `WA_PHONE_NUMBER_ID`.
