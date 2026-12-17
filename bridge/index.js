@@ -43,7 +43,7 @@ async function flush() {
   if (!buffer.length) return;
   const batch = buffer.splice(0, buffer.length);
   try {
-    await app('/import', 'POST', { text: toExportLines(batch), days: 7 });
+    await app('/import', 'POST', { text: toExportLines(batch), days: 7, fromBridge: true });
   } catch (e) { buffer.unshift(...batch); log.warn('flush failed: ' + e.message); }
 }
 

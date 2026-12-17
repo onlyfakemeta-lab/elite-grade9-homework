@@ -328,7 +328,7 @@ async function adminOverview() {
     groupInvite: await getSetting('group_invite', ''),
     waLink: num ? waLink(num) : null,
     waSvg: num ? await QRCode.toString(waLink(num), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) : null,
-    link: await linkInfo(),
+    link: await linkInfo(), autoPublish: (await getSetting('auto_publish', '0')) === '1',
     aiProvider: ai.geminiEnabled() ? 'gemini' : ai.claudeEnabled() ? 'claude' : null,
     aiEnabled: ai.aiEnabled(), memoryDb: db.inMemory,
   };
@@ -357,6 +357,7 @@ admin.post('/settings', wrap(async (req, res) => {
     if (![30, 60].includes(v)) return res.status(400).json({ message: 'اختر 30 أو 60 دقيقة.' });
     await setSetting('remind_every', v);
   }
+  if (b.autoPublish !== undefined) await setSetting('auto_publish', b.autoPublish ? '1' : '0');
   if (b.groupInvite !== undefined) {
     const v = String(b.groupInvite).trim();
     if (v && !/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/.test(v)) return res.status(400).json({ message: 'رابط دعوة الجروب غير صحيح. يجب أن يبدأ بـ https://chat.whatsapp.com/' });
@@ -377,11 +378,12 @@ admin.post('/import', wrap(async (req, res) => {
   const r = wa.extractCandidates(text, { days });
   let added = 0, duplicates = 0;
   const now = new Date().toISOString();
+  const st = req.body.fromBridge && (await getSetting('auto_publish', '0')) === '1' ? 'approved' : 'pending';
   for (const c of r.candidates) {
     const dup = await one('select id from homework where src_hash = $1', [c.src_hash]);
     if (dup) { duplicates++; continue; } // already pending / approved / rejected -> never re-add
     await q(`insert into homework (subject,title,details,due_date,source,status,src_hash,msg_date,created_at)
-             values ($1,$2,$3,$4,'whatsapp','pending',$5,$6,$7)`, [c.subject, c.title, c.details, c.due_date, c.src_hash, c.msg_date, now]);
+             values ($1,$2,$3,$4,'whatsapp',$8,$5,$6,$7)`, [c.subject, c.title, c.details, c.due_date, c.src_hash, c.msg_date, now, st]);
     added++;
   }
   await setSetting('last_import_at', now);

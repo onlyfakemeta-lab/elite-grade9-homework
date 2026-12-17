@@ -921,7 +921,7 @@ function shrink(file) {
 }
 
 function AdSettings(body, ov, redraw) {
-  const f = { groupName: ov.groupName, remindEvery: ov.remindEvery, waNumber: ov.waNumber ? '+' + ov.waNumber : '', groupInvite: ov.groupInvite || '' };
+  const f = { groupName: ov.groupName, remindEvery: ov.remindEvery, waNumber: ov.waNumber ? '+' + ov.waNumber : '', groupInvite: ov.groupInvite || '', autoPublish: !!ov.autoPublish };
   const msg = h('div');
   body.append(h('form', { class: 'card', onsubmit: async e => {
     e.preventDefault();
@@ -934,6 +934,7 @@ function AdSettings(body, ov, redraw) {
     h('select', { class: 't', onchange: e => { f.remindEvery = Number(e.target.value); } }, [30, 60].map(m => h('option', { value: m, selected: m === f.remindEvery }, `كل ${m} دقيقة`))),
     h('div', { class: 'kv', style: 'margin-top:10px' }, h('span', { class: 'muted' }, 'آخر استيراد'), h('b', null, fmtDateTime(ov.lastImportAt))),
     h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'موعد التصدير التالي'), h('b', { style: ov.overdue ? 'color:var(--bad)' : '' }, ov.nextDue ? fmtDateTime(ov.nextDue) : '—')),
+    h('label', { class: 'f', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: f.autoPublish, onchange: e => { f.autoPublish = e.target.checked; } }), 'نشر واجبات الجروب تلقائياً للطلاب بدون مراجعة (قد تظهر رسائل خاطئة)'),
     h('label', { class: 'f' }, 'رابط دعوة الجروب (يظهر للطلاب زر «انضم»)'), h('input', { class: 't', dir: 'ltr', placeholder: 'https://chat.whatsapp.com/…', value: f.groupInvite, oninput: e => { f.groupInvite = e.target.value; } }),
     h('h3', { style: 'margin-top:18px' }, 'واتساب التطبيق'),
     h('div', { class: 'note warn' }, 'هذا الرقم سيظهر لجميع الطلاب (رابط ورمز QR). لا تستخدم رقماً شخصياً، استخدم رقماً مخصصاً للتطبيق.'),
