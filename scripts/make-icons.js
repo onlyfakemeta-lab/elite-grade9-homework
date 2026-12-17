@@ -1,5 +1,5 @@
 // Usage: node scripts/make-icons.js [source-image]
-// Renders PWA icons from public/img/dabdoub.png (or the given file / bear-placeholder.svg).
+// Renders PWA icons from public/img/assistant.png (or the given file / assistant-mark.svg).
 // Requires playwright (already installed globally in the build container).
 const path = require('path');
 const fs = require('fs');
@@ -8,8 +8,8 @@ const { chromium } = require('playwright');
 (async () => {
   const root = path.join(__dirname, '..');
   const img = path.join(root, 'public/img');
-  const placeholder = path.join(__dirname, 'bear-placeholder.svg');
-  const src = process.argv[2] || (fs.existsSync(path.join(img, 'dabdoub.png')) ? path.join(img, 'dabdoub.png') : placeholder);
+  const placeholder = path.join(__dirname, 'assistant-mark.svg');
+  const src = process.argv[2] || (fs.existsSync(path.join(img, 'assistant.png')) ? path.join(img, 'assistant.png') : placeholder);
   const mime = src.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
   const dataUrl = `data:${mime};base64,${fs.readFileSync(src).toString('base64')}`;
   const browser = await chromium.launch();
@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
     await page.waitForFunction(() => document.images[0].complete);
     await page.screenshot({ path: out, omitBackground: bg === 'transparent' });
   }
-  if (!fs.existsSync(path.join(img, 'dabdoub.png')) || process.argv[2]) await render(600, 0, 'transparent', path.join(img, 'dabdoub.png'));
+  if (!fs.existsSync(path.join(img, 'assistant.png')) || process.argv[2]) await render(600, 0, 'transparent', path.join(img, 'assistant.png'));
   await render(192, 20, '#ffffff', path.join(img, 'icon-192.png'));
   await render(512, 56, '#ffffff', path.join(img, 'icon-512.png'));
   await render(512, 110, '#ffffff', path.join(img, 'icon-maskable.png'));

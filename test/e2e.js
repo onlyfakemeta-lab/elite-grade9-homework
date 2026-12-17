@@ -56,7 +56,7 @@ const FAKE_SPEECH = () => {
   ok(await page.isVisible('text=أهلاً يا ليلى!'), 'onboarding via bear -> home greets by name');
   ok(await page.isVisible('text=عندك واجبين لسا ما خلصتهم'), 'shows 2 pending homework');
   ok(await page.isVisible('text=واجب 1 من 2'), 'homework card "1 of 2"');
-  ok((await page.locator('.bear-hero').first().getAttribute('src')) === '/img/dabdoub.png', 'bear image used on home');
+  ok((await page.locator('.bear-hero').first().getAttribute('src')) === '/img/assistant.png', 'bear image used on home');
   await page.screenshot({ path: `${OUT}/m2-home.png`, fullPage: false });
 
   // --- explain + done ---
@@ -68,7 +68,7 @@ const FAKE_SPEECH = () => {
   ok(await page.isVisible('text=عندك واجب واحد'), 'mark done -> next card, count updated');
 
   // --- free chat ---
-  await page.fill('input[placeholder="احكي مع الدبدوب هون…"]', 'شو عندي واجبات؟'); await page.keyboard.press('Enter');
+  await page.fill('input[placeholder="اكتب أو احكي مع المساعد هون…"]', 'شو عندي واجبات؟'); await page.keyboard.press('Enter');
   await page.waitForSelector('.msg:not(.me) .b:has-text("واجب 1:")', { timeout: 8000 });
   ok(true, 'free chat lists homework one by one');
 
@@ -184,6 +184,29 @@ const FAKE_SPEECH = () => {
   ok(mf.display === 'standalone' && mf.icons.length >= 2, 'manifest ok');
   const swOk = await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!r; });
   ok(swOk, 'service worker registered');
+
+  // --- server voice engine (Gemini path) with a fake microphone + mocked /api/voice and /api/tts ---
+  const vb = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const vctx = await vb.newContext({ ...devices['Pixel 7'], locale: 'ar', permissions: ['microphone'] });
+  const vp = await vctx.newPage();
+  const tok = await page.evaluate(() => localStorage.getItem('dbt'));
+  await vp.addInitScript(t => localStorage.setItem('dbt', t), tok);
+  let voiceCalls = 0, ttsCalls = 0;
+  await vp.route('**/api/config', async r => { const j = await (await r.fetch()).json(); await r.fulfill({ json: { ...j, geminiVoice: true } }); });
+  await vp.route('**/api/voice', async r => { voiceCalls++; await r.fulfill({ json: { heard: 'شو عندي واجبات', reply: 'عندك واجبان، نبدأ بالأول؟' } }); });
+  const SILENT = Buffer.from('UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=', 'base64');
+  await vp.route('**/api/tts', async r => { ttsCalls++; await r.fulfill({ status: 200, contentType: 'audio/wav', body: SILENT }); });
+  await vp.goto(BASE);
+  await vp.waitForSelector('.callbtn');
+  await vp.click('.callbtn');
+  await vp.waitForSelector('.call');
+  await vp.waitForFunction(() => /واجب/.test(document.querySelectorAll('.ctext')[1].textContent) && /واجبان/.test(document.querySelectorAll('.ctext')[1].textContent), null, { timeout: 45000 }).catch(() => {});
+  ok(voiceCalls >= 1, 'server voice: recorded mic audio was sent to /api/voice (calls=' + voiceCalls + ')');
+  ok(ttsCalls >= 1, 'server voice: reply spoken through /api/tts (calls=' + ttsCalls + ')');
+  ok((await vp.locator('.ctext').nth(0).innerText()).includes('شو عندي واجبات'), 'server voice: heard text displayed');
+  await vp.screenshot({ path: `${OUT}/m10-call-server.png` });
+  await vp.click('button:has-text("إنهاء المكالمة")');
+  await vb.close();
 
   // --- desktop ---
   const dctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ar' });

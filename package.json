@@ -2,7 +2,7 @@
   "name": "elite-grade9-homework",
   "version": "1.0.0",
   "private": true,
-  "description": "Elite School - Grade 9 homework PWA with Dabdoub the study bear",
+  "description": "Elite School - Grade 9 homework PWA with Assistant the study bear",
   "main": "server.js",
   "engines": {
     "node": ">=20"

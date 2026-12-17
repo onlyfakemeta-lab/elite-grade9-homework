@@ -22,7 +22,7 @@ services:
           property: connectionString
       - key: ADMIN_TOKEN
         generateValue: true      # find the generated value in Render dashboard > Environment
-      - key: ANTHROPIC_API_KEY
+      - key: GEMINI_API_KEY
         sync: false              # you will be asked to paste it during setup (kept secret)
       - key: AI_MODEL
         value: claude-sonnet-5-5

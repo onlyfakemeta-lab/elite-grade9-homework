@@ -1,4 +1,4 @@
-/* الدبدوب — واجبات الصف التاسع (Elite). Vanilla JS PWA. */
+/* المساعد — واجبات الصف التاسع (Elite). Vanilla JS PWA. */
 (() => {
 'use strict';
 
@@ -29,7 +29,7 @@ function h(tag, attrs, ...kids) {
   kids.forEach(add);
   return el;
 }
-const BEAR = '/img/dabdoub.png';
+const BEAR = '/img/assistant.png';
 const bearImg = (cls, alt = '') => h('img', { src: BEAR, alt, class: cls, draggable: 'false' });
 const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -126,7 +126,7 @@ function AuthView(initialMode) {
       h('div', { class: 'brand' }, 'مدرسة Elite · الصف التاسع'),
       mode === 'bear' ? BearOnboarding(state, setMode) : mode === 'form' ? RegisterForm(state, setMode) : LoginForm(state, setMode),
       h('div', { class: 'row', style: 'justify-content:center;margin-top:8px' },
-        mode !== 'bear' && h('button', { class: 'linkbtn', onclick: () => setMode('bear') }, 'سجّل مع الدبدوب'),
+        mode !== 'bear' && h('button', { class: 'linkbtn', onclick: () => setMode('bear') }, 'سجّل مع المساعد'),
         mode !== 'form' && h('button', { class: 'linkbtn', onclick: () => setMode('form') }, 'نموذج تسجيل عادي'),
         mode !== 'login' && h('button', { class: 'linkbtn', onclick: () => setMode('login') }, 'عندي حساب'),
         h('button', { class: 'linkbtn', onclick: showInstallHelp }, 'كيف أثبّت التطبيق؟')));
@@ -214,7 +214,7 @@ function BearOnboarding(state, setMode) {
     }
   }
 
-  say('أهلاً! أنا الدبدوب، رفيقك بالدراسة. رح أساعدك بواجباتك وأشرحلك أي شي مش واضح. بدّي أتعرّف عليك بأسئلة سريعة.');
+  say('أهلاً بك. أنا المساعد الدراسي لمدرسة Elite، أساعدك في واجباتك وأشرح لك ما يصعب عليك. أحتاج بضع معلومات لتفعيل حسابك.');
   say('شو اسمك؟');
   ask('name');
   return h('div', { style: 'display:flex;flex-direction:column;flex:1' },
@@ -288,14 +288,14 @@ function showInstallHelp() {
 
 // ---------- shell / tabs ---------------------------------------------------------------------------
 const TABS = [
-  { id: 'bear', label: 'الدبدوب' }, { id: 'hw', label: 'الواجبات', ic: 'hw' }, { id: 'teachers', label: 'الأساتذة', ic: 'teachers' },
+  { id: 'bear', label: 'المساعد' }, { id: 'hw', label: 'الواجبات', ic: 'hw' }, { id: 'teachers', label: 'الأساتذة', ic: 'teachers' },
   { id: 'wa', label: 'واتساب', ic: 'wa' }, { id: 'account', label: 'حسابي', ic: 'account' }, { id: 'admin', label: 'الإدارة', ic: 'admin' },
 ];
 
 function Shell() {
   const content = h('div', { class: 'content', id: 'content' });
   const bar = h('div', { class: 'in' });
-  const fab = h('button', { class: 'fab', 'aria-label': 'الدبدوب', onclick: () => go('bear') }, bearImg(''));
+  const fab = h('button', { class: 'fab', 'aria-label': 'المساعد', onclick: () => go('bear') }, bearImg(''));
   function drawBar() {
     bar.replaceChildren(...TABS.map(t => h('button', { class: 'tab' + (S.tab === t.id ? ' on' : ''), onclick: () => go(t.id), 'aria-label': t.label },
       t.id === 'bear' ? bearImg('') : icon(t.ic), h('span', null, t.label),
@@ -322,7 +322,7 @@ function Paywall() {
     h('div', { class: 'hero' }, bearImg('bear-hero')),
     h('div', { class: 'card', style: 'text-align:center' },
       h('h2', null, 'انتهى الأسبوع التجريبي'),
-      h('p', { class: 'muted' }, `يا ${firstName(S.me.name)}، لتكمل مع الدبدوب اشترك اشتراكاً شهرياً.`),
+      h('p', { class: 'muted' }, `يا ${firstName(S.me.name)}، لتكمل مع المساعد اشترك اشتراكاً شهرياً.`),
       h('div', { style: 'font-size:2rem;font-weight:800;margin:8px 0' }, `${S.cfg.price.toLocaleString('en')} ليرة`, h('span', { class: 'muted small' }, ' / شهرياً')),
       h('button', { class: 'btn primary block', onclick: showPaymentPlaceholder }, 'اشترك الآن'),
       h('button', { class: 'linkbtn', onclick: () => window.__go('account') }, 'حسابي'),
@@ -355,7 +355,7 @@ function BearTab() {
         h('div', { class: 'bubble hello' }, `أهلاً يا ${firstName(S.me.name)}!`)),
       h('div', { class: 'card' },
         p.length ? h('div', null, h('b', null, `عندك ${nHw(p.length)} لسا ما خلصتهم`), h('span', { class: 'muted small' }, `  (${doneN} من ${total} منجز)`))
-          : h('b', null, total ? 'خلصت كل واجباتك، عاش! ارتاح شوي.' : 'ما في واجبات منشورة حالياً.'),
+          : h('b', null, total ? 'أنجزت كل واجباتك. أحسنت.' : 'ما في واجبات منشورة حالياً.'),
         h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: `width:${pct}%` })),
         S.me.streak > 0 && h('div', { class: 'small muted', style: 'margin-top:8px' }, `سلسلة إنجازك: ${S.me.streak} ${S.me.streak === 1 ? 'يوم' : 'أيام'} متتالية`)),
       h('div', { class: 'msg', style: 'margin-bottom:10px' }, bearImg('av'), h('div', { class: 'b' }, 'كيف كان يومك بالمدرسة اليوم؟')));
@@ -384,7 +384,7 @@ function BearTab() {
       if (S.cardIdx >= pending().length) S.cardIdx = 0;
       fillHero(); fillCard(); window.__drawBar();
       const left = pending().length;
-      addMsg('assistant', left ? `برافو يا ${firstName(S.me.name)}! باقي ${nHw(left)}. نكمل؟` : `برافو يا ${firstName(S.me.name)}! خلصت كل واجباتك. سلسلتك ${S.me.streak} ${S.me.streak === 1 ? 'يوم' : 'أيام'}.`, true);
+      addMsg('assistant', left ? `أحسنت يا ${firstName(S.me.name)}. باقي ${nHw(left)}. نكمل؟` : `أحسنت يا ${firstName(S.me.name)}، أنجزت كل واجباتك. سلسلتك ${S.me.streak} ${S.me.streak === 1 ? 'يوم' : 'أيام'}.`, true);
     } catch (e) { addMsg('assistant', e.message, true); }
   }
 
@@ -409,7 +409,7 @@ function BearTab() {
     } catch (e) { typing.remove(); addMsg('assistant', e.message); }
   }
 
-  const input = h('input', { class: 't', placeholder: 'احكي مع الدبدوب هون…', 'aria-label': 'رسالتك للدبدوب', autocomplete: 'off', enterkeyhint: 'send' });
+  const input = h('input', { class: 't', placeholder: 'اكتب أو احكي مع المساعد هون…', 'aria-label': 'رسالتك للمساعد', autocomplete: 'off', enterkeyhint: 'send' });
   const composer = h('form', { class: 'composer', onsubmit: e => { e.preventDefault(); const v = input.value; input.value = ''; sendChat(v); } },
     input, h('button', { class: 'btn primary', type: 'submit' }, 'إرسال'));
   const quick = ['شو عندي واجبات؟', 'اشرحلي الواجب الأول', 'كيف أدرس للكويز؟', 'عطيني نصيحة للدراسة'];
@@ -418,7 +418,7 @@ function BearTab() {
   fillHero(); fillCard();
   window.__sendChat = sendChat;
   root.append(heroSlot, cardSlot,
-    h('button', { class: 'callbtn', onclick: startCall }, bearImg(''), 'ابدأ مكالمة صوتية مع الدبدوب'),
+    h('button', { class: 'callbtn', onclick: startCall }, bearImg(''), 'ابدأ مكالمة صوتية مع المساعد'),
     chatBox,
     h('div', { class: 'chips' }, quick.map(t => h('button', { class: 'chip', onclick: () => sendChat(t) }, t))),
     composer);
@@ -426,49 +426,137 @@ function BearTab() {
 }
 
 // ---------- voice call --------------------------------------------------------------------------------------
+// Two engines: "server" (mic recording -> Gemini hears + answers -> Gemini speech; works on any device)
+// and "browser" (Web Speech API; fallback when the server voice is unavailable).
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 let activeCall = null;
 function stopCallIfAny() { if (activeCall) activeCall.end(true); }
+
+function pickRecorderMime() {
+  if (!window.MediaRecorder) return '';
+  return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+}
+const blobToBase64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
 
 function startCall() {
   if (activeCall) return;
   const synth = window.speechSynthesis;
-  const call = { active: true, muted: false, state: 'idle', rec: null, micDenied: false };
+  const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const call = { active: true, muted: false, state: 'idle', engine: S.cfg.geminiVoice && canRecord ? 'server' : 'browser',
+    rec: null, srec: null, stream: null, ac: null, analyser: null, audio: new Audio(), micDenied: false, ttsOk: !!S.cfg.geminiVoice };
+  // Unlock audio playback inside the click gesture (required by iOS/Safari).
+  call.audio.src = SILENT_WAV; call.audio.play().catch(() => {});
+  if (call.engine === 'server') { const AC = window.AudioContext || window.webkitAudioContext; try { call.ac = new AC(); call.ac.resume(); } catch (_) { call.engine = 'browser'; } }
+
   const ring = h('div', { class: 'ring' }, bearImg(''));
   const stateEl = h('div', { class: 'cstate', 'aria-live': 'polite' }, '');
   const youEl = h('div', { class: 'ctext' }, h('span', { class: 'muted' }, 'كلامك يظهر هون'));
-  const bearEl = h('div', { class: 'ctext' }, h('span', { class: 'muted' }, 'ورد الدبدوب هون'));
+  const bearEl = h('div', { class: 'ctext' }, h('span', { class: 'muted' }, 'رد المساعد يظهر هون'));
   const notice = h('div');
   const muteBtn = h('button', { class: 'btn', onclick: toggleMute }, 'كتم الصوت');
   const intBtn = h('button', { class: 'btn', onclick: interrupt }, 'مقاطعة');
   const endBtn = h('button', { class: 'btn endbtn', onclick: () => call.end() }, 'إنهاء المكالمة');
-  const typed = h('input', { class: 't', placeholder: 'أو اكتب رسالتك هون…', 'aria-label': 'اكتب للدبدوب' });
-  const typedForm = h('form', { class: 'row', style: 'width:100%;max-width:520px;margin-top:10px;flex-wrap:nowrap', onsubmit: e => { e.preventDefault(); const v = typed.value.trim(); typed.value = ''; if (v) { abortRec(); synth && synth.cancel(); respond(v); } } },
+  const typed = h('input', { class: 't', placeholder: 'أو اكتب رسالتك هون…', 'aria-label': 'اكتب للمساعد' });
+  const typedForm = h('form', { class: 'row', style: 'width:100%;max-width:520px;margin-top:10px;flex-wrap:nowrap', onsubmit: e => { e.preventDefault(); const v = typed.value.trim(); typed.value = ''; if (v) { stopListening(); stopSpeaking(); respondText(v); } } },
     typed, h('button', { class: 'btn primary', type: 'submit' }, 'إرسال'));
-  const overlay = h('div', { class: 'call', role: 'dialog', 'aria-label': 'مكالمة صوتية مع الدبدوب' },
+  const overlay = h('div', { class: 'call', role: 'dialog', 'aria-label': 'مكالمة صوتية مع المساعد' },
     h('div', { class: 'stage' }, ring, stateEl, notice, youEl, bearEl),
     h('div', { class: 'ctrl' }, muteBtn, intBtn, endBtn), typedForm);
   document.body.append(overlay);
   activeCall = call;
 
   const LABEL = { listening: 'عم بسمعك…', thinking: 'عم فكّر…', speaking: 'عم بحكي…', muted: 'الميكروفون مكتوم', idle: '' };
-  function setState(s) { call.state = s; ring.className = 'ring ' + s; stateEl.textContent = LABEL[s] ?? ''; }
+  function setState(st) { call.state = st; ring.className = 'ring ' + st; stateEl.textContent = LABEL[st] ?? ''; }
+  const warn = (msg, cls = 'warn') => notice.replaceChildren(h('div', { class: 'note ' + cls }, msg));
 
-  if (!SR) notice.append(h('div', { class: 'note warn' }, 'متصفحك ما بيدعم الميكروفون (التعرّف على الكلام). استخدم الكتابة بالأسفل، والدبدوب بيرد عليك بالصوت. جرّب Chrome على أندرويد أو Safari على آيفون.'));
-  if (!synth) notice.append(h('div', { class: 'note warn' }, 'متصفحك ما بيدعم الرد الصوتي، رح تظهر الردود مكتوبة فقط.'));
-  else {
-    const check = () => { if (!synth.getVoices().some(v => /^ar/i.test(v.lang)) && synth.getVoices().length && !notice.dataset.v) { notice.dataset.v = 1; notice.append(h('div', { class: 'note info' }, 'ما لقيت صوتاً عربياً على جهازك؛ إذا ما سمعت الصوت، فعّل الصوت العربي من إعدادات الجهاز. الردود تظهر مكتوبة دائماً.')); } };
-    check(); synth.addEventListener && synth.addEventListener('voiceschanged', check, { once: true });
+  if (call.engine === 'browser' && !SR) warn('هذا المتصفح ما بيدعم الميكروفون داخل الصفحة. استخدم خانة الكتابة بالأسفل، والمساعد بيرد عليك بالصوت. جرّب Chrome على أندرويد أو Safari على آيفون.');
+
+  // ----- listening -----
+  function stopListening() {
+    if (call.srec) { call.srec.onstop = null; try { call.srec.stop(); } catch (_) {} call.srec = null; call.vadStop = true; }
+    if (call.rec) { call.rec.onend = null; call.rec.onresult = null; call.rec.onerror = null; try { call.rec.abort(); } catch (_) {} call.rec = null; }
   }
-
-  function abortRec() { if (call.rec) { call.rec.onend = null; call.rec.onresult = null; call.rec.onerror = null; try { call.rec.abort(); } catch (_) {} call.rec = null; } }
-
   function listen() {
     if (!call.active) return;
     if (call.muted) return setState('muted');
+    if (call.micDenied) return setState('idle');
+    if (call.engine === 'server') return listenServer();
+    return listenBrowser();
+  }
+
+  async function listenServer() {
+    try {
+      if (!call.stream) call.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (_) {
+      call.micDenied = true; setState('idle');
+      return warn('ما قدرت أوصل للميكروفون. اسمح للمتصفح باستخدامه من إعدادات الموقع، أو اكتب رسالتك بالأسفل.');
+    }
+    if (!call.active) return;
+    if (call.ac.state === 'suspended') await call.ac.resume().catch(() => {});
+    if (!call.analyser) { call.analyser = call.ac.createAnalyser(); call.analyser.fftSize = 1024; call.ac.createMediaStreamSource(call.stream).connect(call.analyser); }
+    const mime = pickRecorderMime();
+    const chunks = [];
+    const rec = new MediaRecorder(call.stream, mime ? { mimeType: mime } : undefined);
+    call.srec = rec; call.vadStop = false;
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const data = new Uint8Array(call.analyser.fftSize);
+    let started = false, lastVoice = 0, voiceFrames = 0, floor = 0, calib = 0;
+    const t0 = Date.now();
+    let sending = false;
+    const finish = send => {
+      if (sending) return; sending = true;
+      rec.onstop = async () => {
+        if (call.srec !== rec) return; call.srec = null;
+        if (!call.active) return;
+        if (send) {
+          const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' });
+          await respondAudio(blob);
+        } else listen();
+      };
+      try { rec.stop(); } catch (_) { call.srec = null; listen(); }
+    };
+    rec.start(250);
+    setState('listening');
+    (function tick() {
+      if (!call.active || call.srec !== rec || call.vadStop) return;
+      call.analyser.getByteTimeDomainData(data);
+      let sum = 0; for (let i = 0; i < data.length; i++) { const x = (data[i] - 128) / 128; sum += x * x; }
+      const rms = Math.sqrt(sum / data.length), now = Date.now();
+      if (now - t0 < 400) { floor = (floor * calib + rms) / (calib + 1); calib++; }
+      const threshold = Math.max(0.03, floor * 3);
+      if (now - t0 >= 400 && rms > threshold) { started = true; lastVoice = now; voiceFrames++; }
+      if (started && now - lastVoice > 1300) return finish(voiceFrames >= 4);
+      if (started && now - t0 > 28000) return finish(true);
+      if (!started && now - t0 > 25000) return finish(false); // nobody spoke: restart the recording window
+      setTimeout(tick, 50);
+    })();
+  }
+
+  async function respondAudio(blob) {
+    setState('thinking');
+    try {
+      const audio = await blobToBase64(blob);
+      const r = await api('/voice', { method: 'POST', body: { audio, mime: blob.type || 'audio/webm' } });
+      if (!call.active) return;
+      if (!r.heard) { listen(); return; }
+      youEl.textContent = r.heard; bearEl.textContent = r.reply;
+      S.chat.push({ role: 'user', content: r.heard }, { role: 'assistant', content: r.reply });
+      speak(r.reply);
+    } catch (e) {
+      if (!call.active) return;
+      if (e.status === 501 || e.status === 502) { // server voice unavailable -> use the browser engine
+        call.engine = SR ? 'browser' : 'server'; call.ttsOk = false;
+        warn(SR ? 'الصوت المتقدم غير متاح الآن، انتقلت للميكروفون العادي بالمتصفح.' : e.message, SR ? 'info' : 'warn');
+        if (SR) return listen();
+      } else warn(e.message);
+      setTimeout(listen, 1200);
+    }
+  }
+
+  function listenBrowser() {
     if (!SR) return setState('idle');
-    if (call.micDenied) return;
-    abortRec();
+    stopListening();
     const rec = new SR(); call.rec = rec;
     rec.lang = 'ar-SA'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
     let finalText = '';
@@ -478,21 +566,18 @@ function startCall() {
       youEl.textContent = (finalText + ' ' + interim).trim();
     };
     rec.onerror = e => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        call.micDenied = true; setState('idle');
-        notice.replaceChildren(h('div', { class: 'note warn' }, 'ما قدرت أوصل للميكروفون. اسمح للمتصفح باستخدامه من إعدادات الموقع، أو اكتب رسالتك بالأسفل.'));
-      }
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { call.micDenied = true; setState('idle'); warn('ما قدرت أوصل للميكروفون. اسمح للمتصفح باستخدامه من إعدادات الموقع، أو اكتب رسالتك بالأسفل.'); }
     };
     rec.onend = () => {
       if (!call.active || call.rec !== rec) return;
       call.rec = null;
-      if (finalText.trim()) respond(finalText.trim());
+      if (finalText.trim()) respondText(finalText.trim());
       else if (call.state === 'listening' && !call.micDenied && !call.muted) setTimeout(listen, 250);
     };
     try { rec.start(); setState('listening'); } catch (_) { setTimeout(listen, 500); }
   }
 
-  async function respond(text) {
+  async function respondText(text) {
     youEl.textContent = text;
     setState('thinking');
     try {
@@ -503,11 +588,35 @@ function startCall() {
       speak(r.reply);
     } catch (e) {
       if (!call.active) return;
-      bearEl.textContent = e.message; speak('عذراً، صار عندي خطأ بسيط. احكي مرة ثانية.');
+      bearEl.textContent = e.message; speakBrowser('عذراً، صار عندي خطأ بسيط. احكي مرة ثانية.');
     }
   }
 
-  function speak(text) {
+  // ----- speaking -----
+  let stopSpeech = null;
+  function stopSpeaking() { if (stopSpeech) { stopSpeech(); stopSpeech = null; } }
+  async function speak(text) {
+    if (!call.active) return;
+    setState('speaking');
+    if (call.ttsOk) {
+      try {
+        const r = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token }, body: JSON.stringify({ text }) });
+        if (!r.ok) throw new Error('tts ' + r.status);
+        const url = URL.createObjectURL(await r.blob());
+        if (!call.active) return URL.revokeObjectURL(url);
+        let finished = false;
+        const done = () => { if (finished) return; finished = true; clearTimeout(guard); URL.revokeObjectURL(url); stopSpeech = null; if (call.active && call.state === 'speaking') listen(); };
+        const guard = setTimeout(done, Math.max(6000, text.length * 160));
+        call.audio.onended = done; call.audio.onerror = () => { call.ttsOk = false; finished = true; clearTimeout(guard); speakBrowser(text); };
+        stopSpeech = () => { finished = true; clearTimeout(guard); call.audio.onended = null; call.audio.onerror = null; call.audio.pause(); };
+        call.audio.src = url;
+        await call.audio.play();
+        return;
+      } catch (_) { call.ttsOk = false; }
+    }
+    speakBrowser(text);
+  }
+  function speakBrowser(text) {
     if (!call.active) return;
     setState('speaking');
     if (!synth) { setTimeout(listen, Math.min(6000, 800 + text.length * 40)); return; }
@@ -515,35 +624,38 @@ function startCall() {
     const u = new SpeechSynthesisUtterance(text.replace(/[*_#`>•]/g, '').replace(/\n+/g, '. '));
     u.lang = 'ar-SA'; u.rate = 0.95;
     const v = synth.getVoices().find(x => /^ar/i.test(x.lang));
-    if (v) u.voice = v;
+    if (v) u.voice = v; else if (synth.getVoices().length) warn('ما لقيت صوتاً عربياً على جهازك، لذلك الرد يظهر مكتوباً. فعّل الصوت العربي من إعدادات الجهاز.', 'info');
     let finished = false;
-    const done = () => { if (finished) return; finished = true; clearTimeout(guard); if (call.active && call.state === 'speaking') listen(); };
+    const done = () => { if (finished) return; finished = true; clearTimeout(guard); stopSpeech = null; if (call.active && call.state === 'speaking') listen(); };
     const guard = setTimeout(done, Math.max(4000, text.length * 110));
     u.onend = done; u.onerror = done;
+    stopSpeech = () => { finished = true; clearTimeout(guard); synth.cancel(); };
     synth.speak(u);
-    call.skipSpeech = () => { finished = true; clearTimeout(guard); synth.cancel(); };
   }
 
   function interrupt() {
-    if (call.state === 'speaking') { if (call.skipSpeech) call.skipSpeech(); listen(); }
-    else if (call.state === 'listening') { abortRec(); setTimeout(listen, 100); }
+    if (call.state === 'speaking') { stopSpeaking(); listen(); }
+    else if (call.state === 'listening') { stopListening(); setTimeout(listen, 100); }
   }
-
   function toggleMute() {
     call.muted = !call.muted;
     muteBtn.textContent = call.muted ? 'إلغاء الكتم' : 'كتم الصوت';
-    if (call.muted) { abortRec(); if (call.state === 'listening') setState('muted'); }
+    if (call.muted) { stopListening(); if (call.state === 'listening') setState('muted'); }
     else if (call.state === 'muted' || call.state === 'idle') listen();
   }
 
   call.end = async (silent) => {
     if (!call.active) return;
-    call.active = false; abortRec(); if (synth) synth.cancel();
+    call.active = false; stopListening(); stopSpeaking();
+    if (synth) synth.cancel();
+    try { call.audio.pause(); } catch (_) {}
+    if (call.stream) call.stream.getTracks().forEach(t => t.stop());
+    if (call.ac) call.ac.close().catch(() => {});
     overlay.remove(); activeCall = null;
     if (!silent && S.tab === 'bear' && window.__redraw) window.__redraw();
   };
 
-  const greet = `أهلاً يا ${firstName(S.me.name)}، أنا معك. احكيلي، كيف كان يومك؟`;
+  const greet = `أهلاً يا ${firstName(S.me.name)}، أنا معك. احكيلي، شو بدك نراجع اليوم؟`;
   bearEl.textContent = greet; speak(greet);
 }
 
@@ -648,7 +760,7 @@ function AccountTab() {
         catch (e) { prev.replaceChildren(h('div', { class: 'note bad' }, e.message)); }
       } }, 'معاينة التذكير'), prev),
     h('div', { class: 'card' }, h('h3', null, 'تنزيل التطبيق'),
-      h('p', { class: 'muted small' }, 'ثبّت الدبدوب على شاشة جوالك ليفتح مثل أي تطبيق.'),
+      h('p', { class: 'muted small' }, 'ثبّت المساعد على شاشة جوالك ليفتح مثل أي تطبيق.'),
       h('button', { class: 'btn block', onclick: showInstallHelp }, 'طريقة التثبيت')),
     h('button', { class: 'btn danger block', onclick: logout }, 'تسجيل الخروج'));
 }
@@ -818,8 +930,11 @@ function AdSettings(body, ov, redraw) {
     h('div', { class: 'note warn' }, 'هذا الرقم سيظهر لجميع الطلاب (رابط ورمز QR). لا تستخدم رقماً شخصياً، استخدم رقماً مخصصاً للتطبيق.'),
     h('label', { class: 'f' }, 'الرقم بالصيغة الدولية'), h('input', { class: 't', dir: 'ltr', placeholder: '+9639XXXXXXXX', value: f.waNumber, oninput: e => { f.waNumber = e.target.value; } }),
     msg, h('button', { class: 'btn primary block', style: 'margin-top:12px', type: 'submit' }, 'حفظ الإعدادات')),
+    ov.waSvg ? h('div', { class: 'card', style: 'text-align:center' }, h('h3', null, 'معاينة رمز QR الذي يراه الطلاب'),
+      (() => { const q = h('div', { class: 'qrbox' }); q.innerHTML = ov.waSvg; return q; })(),
+      h('a', { class: 'small', href: ov.waLink, target: '_blank', rel: 'noopener' }, 'تجربة الرابط')) : h('div', { class: 'note info' }, 'أدخل رقم واتساب التطبيق واحفظ، وسيظهر هنا رمز QR كما يراه الطلاب.'),
     h('div', { class: 'card small muted' },
-      h('div', null, 'الذكاء الاصطناعي: ', h('b', null, ov.aiEnabled ? 'مفعّل' : 'غير مربوط (ANTHROPIC_API_KEY)')),
+      h('div', null, 'الذكاء الاصطناعي: ', h('b', null, ov.aiProvider === 'gemini' ? 'Gemini (نص وصوت)' : ov.aiProvider === 'claude' ? 'Claude (نص فقط)' : 'غير مربوط — أضف GEMINI_API_KEY')),
       h('div', null, 'قاعدة البيانات: ', h('b', null, ov.memoryDb ? 'مؤقتة' : 'PostgreSQL'))));
 }
 

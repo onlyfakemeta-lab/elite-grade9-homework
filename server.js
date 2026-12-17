@@ -58,7 +58,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true, memoryDb: db.inMemory 
 
 app.get('/api/config', wrap(async (req, res) => {
   const num = await getSetting('wa_number', '');
-  res.json({ price: PRICE, currency: 'ليرة', trialDays: TRIAL_DAYS, waEnabled: !!num, aiEnabled: !!process.env.ANTHROPIC_API_KEY });
+  res.json({ price: PRICE, currency: 'ليرة', trialDays: TRIAL_DAYS, waEnabled: !!num, aiEnabled: ai.aiEnabled(), geminiVoice: ai.geminiEnabled() });
 }));
 
 // ---------- register / login -------------------------------------------------
@@ -160,21 +160,51 @@ app.get('/api/history', needUser, wrap(async (req, res) => {
   res.json({ messages: rows.reverse() });
 }));
 
+async function chatContext(req, hwId) {
+  const all = await homeworkFor(req.user.id);
+  const pendingRows = all.filter(h => !h.done).map(h => ({ id: h.id, subject: h.subject, title: h.title, details: h.details, due_date: h.due }));
+  const history = await q('select role, content from messages where user_id = $1 order by id desc limit 12', [req.user.id]);
+  history.reverse();
+  return { history, ctx: { user: req.user, pending: pendingRows, doneCount: all.length - pendingRows.length, access: auth.accessInfo(req.user), hwId } };
+}
+async function saveTurn(userId, userText, replyText) {
+  const now = new Date().toISOString();
+  await q('insert into messages (user_id, role, content, created_at) values ($1,$2,$3,$4)', [userId, 'user', userText, now]);
+  await q('insert into messages (user_id, role, content, created_at) values ($1,$2,$3,$4)', [userId, 'assistant', replyText, now]);
+}
+
 app.post('/api/chat', needUser, needAccess, auth.rateLimit('chat', 60, 60000), wrap(async (req, res) => {
   const message = String(req.body.message || '').trim().slice(0, 1500);
   if (!message) return res.status(400).json({ error: 'empty', message: 'اكتب رسالة.' });
-  const hwId = req.body.hw_id ? Number(req.body.hw_id) : null;
-  const all = await homeworkFor(req.user.id);
-  const pendingRows = all.filter(h => !h.done).map(h => ({ id: h.id, subject: h.subject, title: h.title, details: h.details, due_date: h.due }));
-  const doneCount = all.length - pendingRows.length;
-  const history = await q('select role, content from messages where user_id = $1 order by id desc limit 12', [req.user.id]);
-  history.reverse();
-  const ctx = { user: req.user, pending: pendingRows, doneCount, access: auth.accessInfo(req.user), hwId };
+  const { history, ctx } = await chatContext(req, req.body.hw_id ? Number(req.body.hw_id) : null);
   const text = await ai.reply(ctx, history, message);
-  const now = new Date().toISOString();
-  await q('insert into messages (user_id, role, content, created_at) values ($1,$2,$3,$4)', [req.user.id, 'user', message, now]);
-  await q('insert into messages (user_id, role, content, created_at) values ($1,$2,$3,$4)', [req.user.id, 'assistant', text, now]);
+  await saveTurn(req.user.id, message, text);
   res.json({ reply: text });
+}));
+
+// Voice turn: the browser records a short clip; Gemini hears it and answers (works on any device with a mic).
+app.post('/api/voice', needUser, needAccess, auth.rateLimit('voice', 40, 60000), wrap(async (req, res) => {
+  if (!ai.geminiEnabled()) return res.status(501).json({ error: 'voice_unavailable', message: 'الصوت المتقدم غير مفعّل على الخادم.' });
+  const mime = String(req.body.mime || '').split(';')[0];
+  const data = String(req.body.audio || '');
+  if (!/^audio\/(webm|ogg|mp4|mpeg|wav|x-m4a|aac|m4a)$/.test(mime) || data.length < 200 || data.length > 3500000) {
+    return res.status(400).json({ error: 'bad_audio', message: 'التسجيل غير صالح.' });
+  }
+  const { history, ctx } = await chatContext(req, null);
+  const r = await ai.voiceTurn(ctx, history, { mime, data });
+  if (!r) return res.status(502).json({ error: 'voice_failed', message: 'تعذّر فهم التسجيل، جرّب مرة ثانية.' });
+  if (!r.heard) return res.json({ heard: '', reply: '' });
+  await saveTurn(req.user.id, r.heard, r.reply || '…');
+  res.json(r);
+}));
+
+app.post('/api/tts', needUser, needAccess, auth.rateLimit('tts', 60, 60000), wrap(async (req, res) => {
+  const text = String(req.body.text || '').trim();
+  if (!text) return res.status(400).json({ error: 'empty' });
+  if (!ai.geminiEnabled()) return res.status(501).json({ error: 'tts_unavailable' });
+  const wav = await ai.speak(text);
+  if (!wav) return res.status(502).json({ error: 'tts_failed' });
+  res.set('Cache-Control', 'no-store').type('audio/wav').send(wav);
 }));
 
 // ---------- teachers / whatsapp / reminders ------------------------------------
@@ -183,7 +213,7 @@ app.get('/api/teachers', needUser, wrap(async (req, res) => {
   res.json({ teachers: rows });
 }));
 
-const WA_TEXT = 'السلام عليكم، هاد واجب بدي أحوّله للدبدوب:\n';
+const WA_TEXT = 'السلام عليكم، هاد واجب بدي أحوّله للمساعد:\n';
 function waLink(num) { return `https://wa.me/${num}?text=${encodeURIComponent(WA_TEXT)}`; }
 function cleanWaNumber(raw) {
   const s = String(raw || '').trim();
@@ -224,7 +254,10 @@ async function adminOverview() {
   return {
     groupName: await getSetting('group_name', ''), remindEvery: every, lastImportAt: last || null, nextDue, overdue,
     waNumber: num, pendingCount: pending.length,
-    aiEnabled: !!process.env.ANTHROPIC_API_KEY, memoryDb: db.inMemory,
+    waLink: num ? waLink(num) : null,
+    waSvg: num ? await QRCode.toString(waLink(num), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) : null,
+    aiProvider: ai.geminiEnabled() ? 'gemini' : ai.claudeEnabled() ? 'claude' : null,
+    aiEnabled: ai.aiEnabled(), memoryDb: db.inMemory,
   };
 }
 
@@ -374,7 +407,7 @@ if (!ON_VERCEL) {
   db.init().then(() => {
     if (!process.env.ADMIN_TOKEN) console.warn('[warn] ADMIN_TOKEN غير مضبوط — صفحة الإدارة معطّلة.');
     if (db.inMemory) console.warn('[warn] DATABASE_URL غير مضبوط — قاعدة بيانات مؤقتة بالذاكرة (للتجربة فقط).');
-    if (!process.env.ANTHROPIC_API_KEY) console.warn('[warn] ANTHROPIC_API_KEY غير مضبوط — الدبدوب يستخدم ردوداً محلية محدودة.');
+    if (!ai.aiEnabled()) console.warn('[warn] لا يوجد GEMINI_API_KEY ولا ANTHROPIC_API_KEY — المساعد يستخدم ردوداً محلية محدودة.');
     app.listen(port, () => console.log(`Elite Homework running on :${port}`));
   }).catch(e => { console.error('DB init failed', e); process.exit(1); });
 }
