@@ -52,28 +52,29 @@ const FAKE_SPEECH = () => {
   await page.waitForSelector('text=أنت ولد ولا بنت؟');
   await page.screenshot({ path: `${OUT}/m1-onboarding.png` });
   await page.click('button:has-text("بنت")');
-  await page.waitForSelector('text=كيف كان يومك بالمدرسة اليوم؟', { timeout: 8000 });
-  ok(await page.isVisible('text=أهلاً يا ليلى!'), 'onboarding via bear -> home greets by name');
-  ok(await page.isVisible('text=عندك واجبين لسا ما خلصتهم'), 'shows 2 pending homework');
-  ok(await page.isVisible('text=واجب 1 من 2'), 'homework card "1 of 2"');
-  ok((await page.locator('.bear-hero').first().getAttribute('src')) === '/img/assistant.png', 'bear image used on home');
+  await page.waitForSelector('input[placeholder="اسأل المساعد أي شي…"]', { timeout: 8000 });
+  ok((await page.locator('.gptav').first().getAttribute('src')) === '/img/assistant.png', 'bear image used on chat tab');
   await page.screenshot({ path: `${OUT}/m2-home.png`, fullPage: false });
 
-  // --- explain + done ---
-  await page.click('button:has-text("اشرحلي")');
-  await page.waitForSelector('.msg:not(.me):not(.typing) .b:has-text("خطوة")', { timeout: 8000 });
-  ok(true, 'explain button gets a step-by-step reply');
-  await page.click('.hwcard button:has-text("خلّصته")');
-  await page.waitForSelector('text=واجب 1 من 1');
-  ok(await page.isVisible('text=عندك واجب واحد'), 'mark done -> next card, count updated');
-
-  // --- free chat ---
-  await page.fill('input[placeholder="اكتب أو احكي مع المساعد هون…"]', 'شو عندي واجبات؟'); await page.keyboard.press('Enter');
+  // --- free chat lists homework ---
+  await page.fill('input[placeholder="اسأل المساعد أي شي…"]', 'شو عندي واجبات؟'); await page.keyboard.press('Enter');
   await page.waitForSelector('.msg:not(.me) .b:has-text("واجب 1:")', { timeout: 8000 });
   ok(true, 'free chat lists homework one by one');
 
+  // --- explain + done via homework tab ---
+  await page.click('.tab:has-text("الواجبات")');
+  await page.waitForSelector('.hwitem button:has-text("اشرحلي")');
+  await page.click('.hwitem button:has-text("اشرحلي") >> nth=0');
+  await page.waitForSelector('.msg:not(.me):not(.typing) .b:has-text("خطوة")', { timeout: 8000 });
+  ok(true, 'explain button gets a step-by-step reply');
+  await page.click('.tab:has-text("الواجبات")');
+  await page.click('.hwitem .chk >> nth=0');
+  await page.waitForSelector('.hwitem.done');
+  ok(true, 'mark done from homework tab');
+
   // --- voice call ---
-  await page.click('.callbtn');
+  await page.click('.tab:has-text("المساعد")');
+  await page.click('.callicon');
   await page.waitForSelector('.call');
   await page.evaluate(() => {
     window.__states = [];
@@ -175,8 +176,10 @@ const FAKE_SPEECH = () => {
   await page.click('.note button:has-text("عندي حساب، سجّل دخولي")');
   ok((await page.inputValue('input[type=email]')) === email, 'login prefilled with the email');
   await page.fill('input[type=password]', 'secret123'); await page.click('form button[type=submit]');
-  await page.waitForSelector('text=كيف كان يومك بالمدرسة اليوم؟');
-  ok(await page.isVisible('text=سلسلة إنجازك'), 'login works; streak remembered');
+  await page.waitForSelector('input[placeholder="اسأل المساعد أي شي…"]');
+  await page.click('.tab:has-text("حسابي")');
+  ok(await page.isVisible('text=سلسلة الإنجاز'), 'login works; streak remembered');
+  await page.click('.tab:has-text("المساعد")');
   // same email + correct password via register => straight in
   const r = await page.evaluate(async e => (await fetch('/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x y', email: e, password: 'secret123', gender: 'girl' }) })).json(), email);
   ok(r.existing === true && !!r.token, 'register with existing email + correct password logs in directly');
@@ -199,8 +202,8 @@ const FAKE_SPEECH = () => {
   const SILENT = Buffer.from('UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=', 'base64');
   await vp.route('**/api/tts', async r => { ttsCalls++; await r.fulfill({ status: 200, contentType: 'audio/wav', body: SILENT }); });
   await vp.goto(BASE);
-  await vp.waitForSelector('.callbtn');
-  await vp.click('.callbtn');
+  await vp.waitForSelector('.callicon');
+  await vp.click('.callicon');
   await vp.waitForSelector('.call');
   await vp.waitForFunction(() => /واجب/.test(document.querySelectorAll('.ctext')[1].textContent) && /واجبان/.test(document.querySelectorAll('.ctext')[1].textContent), null, { timeout: 45000 }).catch(() => {});
   ok(voiceCalls >= 1, 'server voice: recorded mic audio was sent to /api/voice (calls=' + voiceCalls + ')');
@@ -218,7 +221,7 @@ const FAKE_SPEECH = () => {
   await d.screenshot({ path: `${OUT}/d1-auth.png` });
   await d.click('button:has-text("عندي حساب")');
   await d.fill('input[type=email]', email); await d.fill('input[type=password]', 'secret123'); await d.click('form button[type=submit]');
-  await d.waitForSelector('text=كيف كان يومك بالمدرسة اليوم؟');
+  await d.waitForSelector('input[placeholder="اسأل المساعد أي شي…"]');
   await d.screenshot({ path: `${OUT}/d2-home.png` });
   ok(true, 'desktop login + home renders');
 

@@ -93,6 +93,15 @@ input.t:focus,select.t:focus,textarea.t:focus{outline:2px solid var(--accent-sof
 .composer input{flex:1}
 .composer .btn{min-width:64px}
 
+/* ChatGPT-style assistant tab: just a thread and a composer, nothing else */
+.gptwrap{display:flex;flex-direction:column;min-height:calc(100vh - var(--tab-h) - var(--safe-b) - 30px)}
+.gptchat{flex:1;padding-top:6px}
+.gptempty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:14vh 10px 10px}
+.gptav{width:64px;height:64px;border-radius:50%;box-shadow:var(--sh-md)}
+.gpttitle{font-size:1.15rem;font-weight:700}
+.gptcomposer{align-items:center}
+.gptcomposer .callicon{flex:none;width:44px;min-width:44px;height:44px;border-radius:50%;padding:0;font-size:1.15rem;display:flex;align-items:center;justify-content:center;background:var(--card)}
+
 /* tab bar */
 .tabbar{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-top:1px solid var(--line);padding-bottom:var(--safe-b);box-shadow:0 -6px 18px rgba(23,38,43,.05)}
 .tabbar .in{max-width:760px;margin:0 auto;display:flex;height:var(--tab-h)}

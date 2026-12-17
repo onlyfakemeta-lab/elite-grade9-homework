@@ -423,52 +423,15 @@ async function logout() { try { await api('/logout', { method: 'POST' }); } catc
 
 // ---------- bear tab -------------------------------------------------------------------------------------
 function BearTab() {
-  const root = h('div');
-  const heroSlot = h('div'), cardSlot = h('div');
-  const chatBox = h('div', { class: 'chat', 'aria-live': 'polite' });
-
-  function fillHero() {
-    const p = pending(), total = S.hw.length, doneN = total - p.length;
-    const pct = total ? Math.round((doneN / total) * 100) : 0;
-    heroSlot.replaceChildren(
-      h('div', { class: 'hero' }, bearImg('bear-hero'),
-        h('div', { class: 'bubble hello' }, `أهلاً يا ${firstName(S.me.name)}!`)),
-      h('div', { class: 'card' },
-        p.length ? h('div', null, h('b', null, `عندك ${nHw(p.length)} لسا ما خلصتهم`), h('span', { class: 'muted small' }, `  (${doneN} من ${total} منجز)`))
-          : h('b', null, total ? 'أنجزت كل واجباتك. أحسنت.' : 'ما في واجبات منشورة حالياً.'),
-        h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: `width:${pct}%` })),
-        S.me.streak > 0 && h('div', { class: 'small muted', style: 'margin-top:8px' }, `سلسلة إنجازك: ${S.me.streak} ${S.me.streak === 1 ? 'يوم' : 'أيام'} متتالية`)),
-      h('div', { class: 'msg', style: 'margin-bottom:10px' }, bearImg('av'), h('div', { class: 'b' }, 'كيف كان يومك بالمدرسة اليوم؟')));
-  }
-
-  function fillCard() {
-    const p = pending();
-    if (!p.length) { cardSlot.replaceChildren(); return; }
-    if (S.cardIdx >= p.length) S.cardIdx = 0;
-    const hw = p[S.cardIdx];
-    const d = hw.due ? dayDiff(hw.due) : null;
-    cardSlot.replaceChildren(h('div', { class: 'card hwcard' },
-      h('span', { class: 'tag' }, `واجب ${S.cardIdx + 1} من ${p.length}`), ' ', h('span', { class: 'muted small' }, hw.subject),
-      h('h3', null, hw.title),
-      hw.due && h('span', { class: 'due' + (d < 0 ? ' late' : d <= 1 ? ' soon' : '') }, `الموعد: ${fmtDate(hw.due)}`),
-      h('div', { class: 'acts' },
-        h('button', { class: 'btn primary', onclick: () => sendChat(`اشرحلي هالواجب: ${hw.title}`, hw.id) }, 'اشرحلي'),
-        h('button', { class: 'btn ok', onclick: () => markDone(hw.id) }, 'خلّصته'),
-        p.length > 1 && h('button', { class: 'btn', onclick: () => { S.cardIdx = (S.cardIdx + 1) % p.length; fillCard(); } }, 'التالي'))));
-  }
-
-  async function markDone(id) {
-    try {
-      const r = await api(`/homework/${id}/done`, { method: 'POST', body: { done: true } });
-      S.hw = r.homework; S.me = r.user;
-      if (S.cardIdx >= pending().length) S.cardIdx = 0;
-      fillHero(); fillCard(); window.__drawBar();
-      const left = pending().length;
-      addMsg('assistant', left ? `أحسنت يا ${firstName(S.me.name)}. باقي ${nHw(left)}. نكمل؟` : `أحسنت يا ${firstName(S.me.name)}، أنجزت كل واجباتك. سلسلتك ${S.me.streak} ${S.me.streak === 1 ? 'يوم' : 'أيام'}.`, true);
-    } catch (e) { addMsg('assistant', e.message, true); }
-  }
+  const root = h('div', { class: 'gptwrap' });
+  const chatBox = h('div', { class: 'chat gptchat', 'aria-live': 'polite' });
+  const empty = h('div', { class: 'gptempty' },
+    bearImg('gptav'),
+    h('div', { class: 'gpttitle' }, 'المساعد الدراسي'),
+    h('div', { class: 'muted small' }, `اسأله أي شي عن واجباتك، يا ${firstName(S.me.name)}.`));
 
   function addMsg(role, text, local) {
+    empty.remove();
     const row = h('div', { class: 'msg' + (role === 'user' ? ' me' : '') }, role === 'user' ? null : bearImg('av'), h('div', { class: 'b' }, text));
     chatBox.append(row);
     if (local) S.chat.push({ role, content: text });
@@ -489,19 +452,15 @@ function BearTab() {
     } catch (e) { typing.remove(); addMsg('assistant', e.message); }
   }
 
-  const input = h('input', { class: 't', placeholder: 'اكتب أو احكي مع المساعد هون…', 'aria-label': 'رسالتك للمساعد', autocomplete: 'off', enterkeyhint: 'send' });
-  const composer = h('form', { class: 'composer', onsubmit: e => { e.preventDefault(); const v = input.value; input.value = ''; sendChat(v); } },
+  const input = h('input', { class: 't', placeholder: 'اسأل المساعد أي شي…', 'aria-label': 'رسالتك للمساعد', autocomplete: 'off', enterkeyhint: 'send' });
+  const composer = h('form', { class: 'composer gptcomposer', onsubmit: e => { e.preventDefault(); const v = input.value; input.value = ''; sendChat(v); } },
+    h('button', { class: 'btn callicon', type: 'button', onclick: startCall, 'aria-label': 'مكالمة صوتية' }, '🎙'),
     input, h('button', { class: 'btn primary', type: 'submit' }, 'إرسال'));
-  const quick = ['شو عندي واجبات؟', 'اشرحلي الواجب الأول', 'كيف أدرس للكويز؟', 'عطيني نصيحة للدراسة'];
 
   S.chat.slice(-16).forEach(m => addMsg(m.role, m.content));
-  fillHero(); fillCard();
+  if (!S.chat.length) chatBox.append(empty);
   window.__sendChat = sendChat;
-  root.append(heroSlot, cardSlot,
-    h('button', { class: 'callbtn', onclick: startCall }, bearImg(''), 'ابدأ مكالمة صوتية مع المساعد'),
-    chatBox,
-    h('div', { class: 'chips' }, quick.map(t => h('button', { class: 'chip', onclick: () => sendChat(t) }, t))),
-    composer);
+  root.append(chatBox, composer);
   return root;
 }
 
