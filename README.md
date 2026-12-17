@@ -32,11 +32,18 @@ node scripts/make-icons.js     # يعيد توليد أيقونات التثبي
 - تذكيرات واتساب الرسمية: `lib/reminders.js` (WhatsApp Business API، رقم مخصص، موافقة، قوالب معتمدة).
 
 ## الذكاء الاصطناعي والصوت
-الترتيب: OpenAI ثم Gemini ثم Claude ثم ردود محلية محدودة. أول مفتاح موجود هو المستخدم.
-- `OPENAI_API_KEY`: نص + فهم الصوت (gpt-4o-transcribe) + نطق (gpt-4o-mini-tts، الصوت `shimmer` افتراضياً). اختياري: `OPENAI_MODEL`، `OPENAI_STT_MODEL`، `OPENAI_TTS_MODEL`، `OPENAI_VOICE`.
+نص وفهم الصوت: Groq ثم OpenAI ثم Gemini ثم Claude ثم ردود محلية محدودة. النطق: ElevenLabs ثم OpenAI ثم Gemini. أول مفتاح موجود هو المستخدم.
+
+**مجاني بدون بطاقة ائتمان (موصى به للبدء):**
+- `GROQ_API_KEY` (من console.groq.com): نص + فهم صوت عربي (Whisper)، سريع ومجاني مع حد أقصى للطلبات بالدقيقة.
+- `ELEVENLABS_API_KEY` (من elevenlabs.io): نطق طبيعي ودافئ، خطة مجانية بحد شهري (~١٠٬٠٠٠ حرف). اختياري: `ELEVENLABS_VOICE_ID`، `ELEVENLABS_MODEL`.
+
+**مدفوع (فوترة منفصلة عن أي اشتراك استهلاكي مثل Gemini Advanced أو ChatGPT Plus):**
+- `OPENAI_API_KEY`: نص + فهم الصوت (gpt-4o-transcribe) + نطق (gpt-4o-mini-tts، الصوت `shimmer` افتراضياً).
 - `GEMINI_API_KEY` (من Google AI Studio): نص + فهم الصوت + نطق عربي من الخادم. اختياري: `GEMINI_MODEL`، `GEMINI_TTS_MODEL`، `GEMINI_VOICE` (الافتراضي `Sulafat`).
-- `ANTHROPIC_API_KEY`: نص فقط، كحل أخير. بدون أي مفتاح: ردود محلية محدودة، والصوت يرجع لميكروفون ونطق المتصفح.
-- كل مزوّد يحتاج فوترة أو رصيد فعّال من حسابه (منفصل عن أي اشتراك استهلاكي مثل Gemini Advanced أو ChatGPT Plus).
+- `ANTHROPIC_API_KEY`: نص فقط، كحل أخير.
+
+بدون أي مفتاح: ردود محلية محدودة، والصوت يرجع لميكروفون ونطق المتصفح.
 
 ## بوت واتساب الرسمي (Cloud API)
 متغيرات البيئة: `WA_VERIFY_TOKEN` (أي نص تختاره)، `WA_APP_SECRET`، `WA_ACCESS_TOKEN`، `WA_PHONE_NUMBER_ID`.
