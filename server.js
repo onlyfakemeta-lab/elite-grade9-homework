@@ -302,6 +302,18 @@ admin.use(auth.adminGuard);
 
 admin.get('/ping', (req, res) => res.json({ ok: true }));
 
+async function linkInfo() {
+  const state = await getSetting('wa_link_state', '');
+  const at = await getSetting('wa_link_at', '');
+  const qr = state === 'qr' ? await getSetting('wa_link_qr', '') : '';
+  const fresh = at && Date.now() - new Date(at).getTime() < 15 * 60000;
+  return {
+    state: fresh ? state : (state ? 'offline' : ''), at: at || null,
+    group: await getSetting('wa_link_group', ''), groupFound: (await getSetting('wa_link_found', '')) === '1',
+    svg: fresh && qr ? await QRCode.toString(qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'L' }) : null,
+  };
+}
+
 async function adminOverview() {
   const every = Number(await getSetting('remind_every', '60'));
   const last = await getSetting('last_import_at', '');
@@ -316,10 +328,24 @@ async function adminOverview() {
     groupInvite: await getSetting('group_invite', ''),
     waLink: num ? waLink(num) : null,
     waSvg: num ? await QRCode.toString(waLink(num), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) : null,
+    link: await linkInfo(),
     aiProvider: ai.geminiEnabled() ? 'gemini' : ai.claudeEnabled() ? 'claude' : null,
     aiEnabled: ai.aiEnabled(), memoryDb: db.inMemory,
   };
 }
+
+// Used only by the separate linked-device bridge service (same admin token).
+admin.get('/bridge/config', wrap(async (req, res) => res.json({ groupName: await getSetting('group_name', ''), every: Number(await getSetting('remind_every', '60')) })));
+admin.post('/bridge/status', wrap(async (req, res) => {
+  const b = req.body || {};
+  const st = ['qr', 'connected', 'reconnecting', 'loggedout'].includes(b.state) ? b.state : 'offline';
+  await setSetting('wa_link_state', st);
+  await setSetting('wa_link_at', new Date().toISOString());
+  await setSetting('wa_link_qr', st === 'qr' ? String(b.qr || '').slice(0, 600) : '');
+  if (b.group !== undefined) await setSetting('wa_link_group', String(b.group).slice(0, 120));
+  if (b.groupFound !== undefined) await setSetting('wa_link_found', b.groupFound ? '1' : '0');
+  res.json({ ok: true });
+}));
 
 admin.get('/overview', wrap(async (req, res) => res.json(await adminOverview())));
 

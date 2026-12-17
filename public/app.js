@@ -941,9 +941,28 @@ function AdSettings(body, ov, redraw) {
     ov.waSvg ? h('div', { class: 'card', style: 'text-align:center' }, h('h3', null, 'معاينة رمز QR الذي يراه الطلاب'),
       (() => { const q = h('div', { class: 'qrbox' }); q.innerHTML = ov.waSvg; return q; })(),
       h('a', { class: 'small', href: ov.waLink, target: '_blank', rel: 'noopener' }, 'تجربة الرابط')) : h('div', { class: 'note info' }, 'أدخل رقم واتساب التطبيق واحفظ، وسيظهر هنا رمز QR كما يراه الطلاب.'),
+    AdLink(ov, redraw),
     h('div', { class: 'card small muted' },
       h('div', null, 'الذكاء الاصطناعي: ', h('b', null, ov.aiProvider === 'gemini' ? 'Gemini (نص وصوت)' : ov.aiProvider === 'claude' ? 'Claude (نص فقط)' : 'غير مربوط — أضف GEMINI_API_KEY')),
       h('div', null, 'قاعدة البيانات: ', h('b', null, ov.memoryDb ? 'مؤقتة' : 'PostgreSQL'))));
+}
+
+// Linked-device bridge status + the one-time pairing QR (rendered server-side, polled while visible).
+function AdLink(ov, redraw) {
+  const l = ov.link || {};
+  const box = h('div', { class: 'card', style: 'text-align:center' });
+  const label = { qr: 'بانتظار مسح الرمز', connected: 'متصل', reconnecting: 'يعيد الاتصال', loggedout: 'تم فصل الجهاز', offline: 'خدمة الربط غير شغّالة' }[l.state] || 'لم يتم الربط بعد';
+  box.append(h('h3', null, 'ربط واتساب لقراءة الجروب'),
+    h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'الحالة'), h('b', null, label)));
+  if (l.state === 'connected') box.append(h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'الجروب'), h('b', { style: l.groupFound ? '' : 'color:var(--bad)' }, l.groupFound ? 'تم العثور عليه' : 'غير موجود — تأكد أن الرقم عضو بالجروب واسمه مطابق')));
+  if (l.svg) {
+    const q = h('div', { class: 'qrbox' }); q.innerHTML = l.svg;
+    box.append(h('div', { class: 'note info', style: 'text-align:start' }, 'من واتساب على الرقم المخصص: الأجهزة المرتبطة ثم ربط جهاز، وامسح هذا الرمز.'), q);
+  } else if (!l.state || l.state === 'offline') {
+    box.append(h('div', { class: 'note warn', style: 'text-align:start' }, 'شغّل خدمة الربط (مجلد bridge) على استضافة تعمل باستمرار، وسيظهر الرمز هنا.'));
+  }
+  if (l.state === 'qr' || l.state === 'reconnecting') { const t = setTimeout(() => { if (box.isConnected && document.visibilityState === 'visible') redraw(); }, 20000); void t; }
+  return box;
 }
 
 // Pull the latest published homework (new items approved by admin) when a tab opens / app regains focus.
