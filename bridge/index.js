@@ -47,6 +47,16 @@ async function flush() {
   } catch (e) { buffer.unshift(...batch); log.warn('flush failed: ' + e.message); }
 }
 
+const lastAsk = new Map();
+async function answer(m) {
+  const jid = m.key.remoteJid, text = textOf(m);
+  if (!text || Date.now() - (lastAsk.get(jid) || 0) < 3000) return;
+  lastAsk.set(jid, Date.now());
+  if (lastAsk.size > 2000) lastAsk.delete(lastAsk.keys().next().value);
+  const { reply } = await app('/bridge/ask', 'POST', { text });
+  if (reply) await sock.sendMessage(jid, { text: reply }); // the number is used only to reply, never stored
+}
+
 async function start() {
   const { state, saveCreds, wipe } = await pgAuthState(pool);
   const { version } = await fetchLatestBaileysVersion().catch(() => ({}));
@@ -71,6 +81,8 @@ async function start() {
 
   sock.ev.on('messages.upsert', ({ messages }) => {
     for (const m of messages) {
+      // Private chat from a student who scanned the app's QR: answer with the AI.
+      if (m.key.remoteJid?.endsWith('@s.whatsapp.net') && !m.key.fromMe) { answer(m).catch(e => log.warn('answer: ' + e.message)); continue; }
       if (!groupJid || m.key.remoteJid !== groupJid) continue;
       const id = m.key.id; if (seen.has(id)) continue; seen.add(id);
       if (seen.size > 5000) seen.delete(seen.values().next().value);

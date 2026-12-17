@@ -257,13 +257,13 @@ async function waSend(to, body) {
   } catch (e) { console.error('[wa] send error', e.message); return false; }
 }
 
-async function botReply(text, appUrl) {
+async function botReply(text, appUrl, opts = {}) {
   const rows = await q(`select subject, title, due_date from homework where status = 'approved' order by due_date, id`);
   const group = await getSetting('group_name', '');
   const lines = rows.map((h, i) => `${i + 1}) ${h.subject}: ${h.title}${h.due_date ? ` (الموعد ${h.due_date.slice(8)}/${h.due_date.slice(5, 7)})` : ''}`);
   const list = rows.length ? lines.join('\n') : 'لا توجد واجبات منشورة حالياً.';
   const header = `واجبات ${group || 'الصف التاسع'} — آخر تحديث ${new Date().toISOString().slice(11, 16)} UTC`;
-  const wantsAi = process.env.WA_BOT_AI === '1' && ai.aiEnabled() && !/^\s*(تحديث|واجبات|الواجبات|refresh|hi|مرحبا|ابدأ|start)?\s*$/i.test(text) && !/آخر الواجبات|اخر الواجبات/.test(text);
+  const wantsAi = (process.env.WA_BOT_AI === '1' || opts.ai) && ai.aiEnabled() && !/^\s*(تحديث|واجبات|الواجبات|refresh|hi|مرحبا|ابدأ|start)?\s*$/i.test(text) && !/آخر الواجبات|اخر الواجبات/.test(text);
   if (wantsAi) {
     const pending = rows.map((h, i) => ({ id: i, subject: h.subject, title: h.title, details: h.title, due_date: h.due_date }));
     const ctx = { user: { name: 'الطالب', gender: 'boy', streak: 0, last_subject: null }, pending, doneCount: 0, access: { status: 'subscribed', daysLeft: 0 } };
@@ -335,6 +335,10 @@ async function adminOverview() {
 }
 
 // Used only by the separate linked-device bridge service (same admin token).
+admin.post('/bridge/ask', wrap(async (req, res) => {
+  const text = String((req.body || {}).text || '').slice(0, 500);
+  res.json({ reply: await botReply(text, process.env.APP_URL || 'https://' + req.get('host'), { ai: true }) });
+}));
 admin.get('/bridge/config', wrap(async (req, res) => res.json({ groupName: await getSetting('group_name', ''), every: Number(await getSetting('remind_every', '60')) })));
 admin.post('/bridge/status', wrap(async (req, res) => {
   const b = req.body || {};
