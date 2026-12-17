@@ -6,6 +6,7 @@ const QRCode = require('qrcode');
 const db = require('./lib/db');
 const auth = require('./lib/auth');
 const ai = require('./lib/ai');
+const email = require('./lib/email');
 const wa = require('./lib/whatsapp');
 const reminders = require('./lib/reminders');
 
@@ -59,7 +60,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true, memoryDb: db.inMemory 
 
 app.get('/api/config', wrap(async (req, res) => {
   const num = await getSetting('wa_number', '');
-  res.json({ price: PRICE, currency: 'ليرة', trialDays: TRIAL_DAYS, waEnabled: !!num, refreshMinutes: 10, aiEnabled: ai.aiEnabled(), geminiVoice: ai.voiceEnabled() });  // field kept as geminiVoice for the frontend; true for any voice-capable provider
+  res.json({ price: PRICE, currency: 'ليرة', trialDays: TRIAL_DAYS, waEnabled: !!num, refreshMinutes: 10, aiEnabled: ai.aiEnabled(), geminiVoice: ai.voiceEnabled(), emailSignup: email.emailEnabled() });  // field kept as geminiVoice for the frontend; true for any voice-capable provider
 }));
 
 // ---------- register / login -------------------------------------------------
@@ -94,6 +95,67 @@ app.post('/api/register', auth.rateLimit('reg', 20, 600000), wrap(async (req, re
   await q(`insert into users (name,email,pass_hash,pass_salt,gender,created_at,trial_ends) values ($1,$2,$3,$4,$5,$6,$7)`,
     [name, email, hash, salt, gender, now.toISOString(), trialEnds]);
   const user = await one('select * from users where email = $1', [email]);
+  res.json(await loginResponse(user, { existing: false }));
+}));
+
+// ---------- email-verified signup -------------------------------------------
+app.post('/api/signup/code', auth.rateLimit('signupcode', 10, 600000), wrap(async (req, res) => {
+  if (!email.emailEnabled()) return res.status(501).json({ error: 'email_unavailable', message: 'إرسال الإيميلات غير مفعّل على الخادم.' });
+  const to = String(req.body.email || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(to)) return res.status(400).json({ error: 'bad_email', message: 'البريد الإلكتروني غير صحيح.' });
+
+  const existing = await one('select id from users where email = $1', [to]);
+  if (existing) return res.status(409).json({ error: 'email_exists', message: 'هاد البريد الإلكتروني مسجّل عنا من قبل. سجّل دخولك بدل ما تنشئ حساب جديد.' });
+
+  const prev = await one('select created_at from signup_codes where email = $1', [to]);
+  if (prev && Date.now() - new Date(prev.created_at).getTime() < 45000) {
+    return res.status(429).json({ error: 'too_soon', message: 'انتظر قليلاً قبل ما تطلب كود جديد.' });
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 10 * 60000).toISOString();
+  await q('delete from signup_codes where email = $1', [to]);
+  await q('insert into signup_codes (email, code, attempts, created_at, expires_at) values ($1,$2,0,$3,$4)',
+    [to, code, now.toISOString(), expiresAt]);
+
+  const sent = await email.sendCode(to, code);
+  if (!sent) return res.status(502).json({ error: 'send_failed', message: 'تعذّر إرسال الإيميل، جرّب مرة ثانية بعد قليل.' });
+  res.json({ ok: true });
+}));
+
+app.post('/api/signup/verify', auth.rateLimit('signupverify', 30, 600000), wrap(async (req, res) => {
+  const email_ = String(req.body.email || '').trim().toLowerCase();
+  const code = String(req.body.code || '').trim();
+  const name = String(req.body.name || '').trim();
+  const password = String(req.body.password || '');
+  const gender = req.body.gender === 'girl' ? 'girl' : req.body.gender === 'boy' ? 'boy' : '';
+  if (name.length < 2 || name.length > 60) return res.status(400).json({ error: 'bad_name', message: 'اكتب اسمك الكامل (حرفين على الأقل).' });
+  if (password.length < 6 || password.length > 100) return res.status(400).json({ error: 'bad_password', message: 'كلمة المرور لازم تكون ٦ أحرف على الأقل.' });
+  if (!gender) return res.status(400).json({ error: 'bad_gender', message: 'اختر: ولد أو بنت.' });
+
+  const row = await one('select * from signup_codes where email = $1', [email_]);
+  if (!row) return res.status(400).json({ error: 'no_code', message: 'اطلب كوداً جديداً أولاً.' });
+  if (new Date(row.expires_at).getTime() < Date.now()) {
+    await q('delete from signup_codes where email = $1', [email_]);
+    return res.status(400).json({ error: 'code_expired', message: 'انتهت صلاحية الكود، اطلب كوداً جديداً.' });
+  }
+  if (row.attempts >= 6) return res.status(429).json({ error: 'too_many_attempts', message: 'حاولت كثيراً، اطلب كوداً جديداً.' });
+  if (row.code !== code) {
+    await q('update signup_codes set attempts = attempts + 1 where email = $1', [email_]);
+    return res.status(400).json({ error: 'bad_code', message: 'الكود غير صحيح.' });
+  }
+  await q('delete from signup_codes where email = $1', [email_]);
+
+  const existing = await one('select * from users where email = $1', [email_]);
+  if (existing) return res.status(409).json({ error: 'email_exists', message: 'هاد البريد الإلكتروني مسجّل عنا من قبل.' });
+
+  const { hash, salt } = await auth.hashPassword(password);
+  const now = new Date();
+  const trialEnds = new Date(now.getTime() + TRIAL_DAYS * 86400000).toISOString();
+  await q(`insert into users (name,email,pass_hash,pass_salt,gender,created_at,trial_ends) values ($1,$2,$3,$4,$5,$6,$7)`,
+    [name, email_, hash, salt, gender, now.toISOString(), trialEnds]);
+  const user = await one('select * from users where email = $1', [email_]);
   res.json(await loginResponse(user, { existing: false }));
 }));
 

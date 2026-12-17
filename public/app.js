@@ -145,10 +145,11 @@ function conflictBox(message, onLogin, onChangeEmail) {
 }
 
 function BearOnboarding(state, setMode) {
-  const data = { name: '', email: '', password: '', gender: '' };
+  const withEmailCode = !!(S.cfg && S.cfg.emailSignup);
+  const data = { first: '', last: '', email: '', password: '', gender: '', code: '' };
   const box = h('div', { class: 'chatbox' });
   const bar = h('div', { class: 'inputbar' });
-  let step = 'name';
+  let step = withEmailCode ? 'email' : 'name';
   const say = (t, extra) => { box.append(h('div', { class: 'msg' }, bearImg('av'), h('div', { class: 'b' }, t, extra || null))); scrollEnd(); };
   const me = t => { box.append(h('div', { class: 'msg me' }, h('div', { class: 'b' }, t))); scrollEnd(); };
   const scrollEnd = () => setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 30);
@@ -165,18 +166,41 @@ function BearOnboarding(state, setMode) {
     setTimeout(() => inp.focus(), 50);
   }
 
-  function ask(next) {
-    step = next;
-    if (next === 'name') textBar('text', 'اكتب اسمك…', v => {
-      v = v.trim();
-      if (v.length < 2) return say('اكتب اسمك من فضلك (حرفين على الأقل).');
-      data.name = v; me(v); say(`تشرّفنا يا ${firstName(v)}! شو بريدك الإلكتروني؟`); ask('email');
-    }, { ac: 'name' });
-    if (next === 'email') textBar('email', 'name@example.com', v => {
+  function emailStep(onOk) {
+    textBar('email', 'name@example.com', v => {
       v = v.trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return say('البريد الإلكتروني شكله مش صحيح، جرّب مرة ثانية.');
-      data.email = v; me(v); say('تمام. اختر كلمة مرور (٦ أحرف أو أكثر).'); ask('password');
+      data.email = v; me(v); onOk();
     }, { ac: 'email', mode: 'email' });
+  }
+
+  function ask(next) {
+    step = next;
+    if (withEmailCode) {
+      if (next === 'email') { say('أهلاً بك. أنا المساعد الدراسي لمدرسة Elite. شو بريدك الإلكتروني؟'); emailStep(sendCode); return; }
+      if (next === 'code') return textBar('text', 'الكود المكوّن من 6 أرقام', async v => {
+        v = v.trim();
+        if (!/^\d{6}$/.test(v)) return say('اكتب الكود المكوّن من 6 أرقام كما وصلك بالإيميل.');
+        data.code = v; me(v); say('تمام! شو اسمك الأول؟'); ask('first');
+      }, { ac: 'one-time-code', mode: 'numeric' });
+      if (next === 'first') return textBar('text', 'اسمك الأول…', v => {
+        v = v.trim();
+        if (v.length < 2) return say('اكتب اسمك الأول (حرفين على الأقل).');
+        data.first = v; me(v); say('وشو اسم عائلتك؟'); ask('last');
+      }, { ac: 'given-name' });
+      if (next === 'last') return textBar('text', 'اسم العائلة…', v => {
+        v = v.trim();
+        if (v.length < 2) return say('اكتب اسم عائلتك (حرفين على الأقل).');
+        data.last = v; me(v); say('اختر كلمة مرور لحسابك (٦ أحرف أو أكثر).'); ask('password');
+      }, { ac: 'family-name' });
+    } else {
+      if (next === 'name') return textBar('text', 'اكتب اسمك…', v => {
+        v = v.trim();
+        if (v.length < 2) return say('اكتب اسمك من فضلك (حرفين على الأقل).');
+        data.first = v; me(v); say(`تشرّفنا يا ${firstName(v)}! شو بريدك الإلكتروني؟`); ask('email');
+      }, { ac: 'name' });
+      if (next === 'email') return emailStep(() => { say('تمام. اختر كلمة مرور (٦ أحرف أو أكثر).'); ask('password'); });
+    }
     if (next === 'password') textBar('password', 'كلمة المرور', v => {
       if (v.length < 6) return say('كلمة المرور قصيرة، لازم ٦ أحرف على الأقل.');
       data.password = v; me('••••••'); say('وأخيراً: أنت ولد ولا بنت؟'); ask('gender');
@@ -189,34 +213,58 @@ function BearOnboarding(state, setMode) {
   }
   function pick(g, label) { data.gender = g; me(label); submit(); }
 
+  async function sendCode() {
+    bar.replaceChildren();
+    say('لحظة، عم بعتلك كود على إيميلك…');
+    try {
+      await api('/signup/code', { method: 'POST', body: { email: data.email } });
+      say('بعتنا كود مكوّن من 6 أرقام على إيميلك. افحص صندوق الوارد (وملف السبام) واكتب الكود هون.');
+      ask('code');
+    } catch (e) {
+      if (e.data && e.data.error === 'email_exists') {
+        const onLogin = () => { state.email = data.email; setMode('login'); };
+        const onChange = () => { say('تمام، اكتب بريد إلكتروني ثاني.'); emailStep(sendCode); };
+        box.append(h('div', { class: 'msg' }, bearImg('av'), h('div', { class: 'b' }, conflictBox(e.message, onLogin, onChange))));
+        scrollEnd();
+      } else {
+        say(e.message || 'تعذّر إرسال الكود، جرّب مرة ثانية.');
+        const retry = h('button', { class: 'btn primary' }, 'إعادة المحاولة');
+        retry.onclick = sendCode;
+        bar.replaceChildren(retry);
+      }
+    }
+  }
+
   async function submit() {
     bar.replaceChildren();
     say('لحظة، عم جهّز حسابك…');
+    const name = withEmailCode ? `${data.first} ${data.last}`.trim() : data.first;
     try {
-      const res = await api('/register', { method: 'POST', body: data });
+      const res = withEmailCode
+        ? await api('/signup/verify', { method: 'POST', body: { email: data.email, code: data.code, name, password: data.password, gender: data.gender } })
+        : await api('/register', { method: 'POST', body: { name, email: data.email, password: data.password, gender: data.gender } });
       say(res.existing ? `أهلاً فيك من جديد يا ${firstName(res.user.name)}! عندك حساب قبل هيك، دخلتك مباشرة.`
         : 'تم! فعّلت لك أسبوعاً تجريبياً مجانياً كاملاً. يلا نبلّش.');
       setTimeout(() => enter(res), 1300);
     } catch (e) {
       if (e.data && e.data.error === 'email_exists') {
         const onLogin = () => { state.email = data.email; setMode('login'); };
-        const onChange = () => {
-          say('تمام، اكتب بريد إلكتروني ثاني.');
-          textBar('email', 'name@example.com', v => {
-            v = v.trim().toLowerCase();
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return say('البريد الإلكتروني شكله مش صحيح.');
-            data.email = v; me(v); submit();
-          }, { ac: 'email', mode: 'email' });
-        };
-        box.append(h('div', { class: 'msg' }, bearImg('av'), h('div', { class: 'b' }, conflictBox(e.message, onLogin, onChange))));
+        box.append(h('div', { class: 'msg' }, bearImg('av'), h('div', { class: 'b' }, conflictBox(e.message, onLogin, () => setMode('bear')))));
         scrollEnd();
+      } else if (e.data && (e.data.error === 'bad_code' || e.data.error === 'code_expired' || e.data.error === 'no_code' || e.data.error === 'too_many_attempts')) {
+        say(e.message || 'الكود غير صحيح.');
+        ask('code');
       } else { say(e.message || 'صار خطأ، جرّب مرة ثانية.'); ask('gender'); }
     }
   }
 
-  say('أهلاً بك. أنا المساعد الدراسي لمدرسة Elite، أساعدك في واجباتك وأشرح لك ما يصعب عليك. أحتاج بضع معلومات لتفعيل حسابك.');
-  say('شو اسمك؟');
-  ask('name');
+  if (withEmailCode) {
+    ask('email');
+  } else {
+    say('أهلاً بك. أنا المساعد الدراسي لمدرسة Elite، أساعدك في واجباتك وأشرح لك ما يصعب عليك. أحتاج بضع معلومات لتفعيل حسابك.');
+    say('شو اسمك؟');
+    ask('name');
+  }
   return h('div', { style: 'display:flex;flex-direction:column;flex:1' },
     h('div', { class: 'hero' }, bearImg('bear-hero')), box, bar);
 }
