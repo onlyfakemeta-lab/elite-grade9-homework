@@ -731,6 +731,7 @@ function WhatsAppTab() {
         h('div', { class: 'card', style: 'text-align:center' },
           h('div', { style: 'font-weight:800;font-size:1.1rem' }, 'مساعد Elite'),
           w.groupName && h('div', { class: 'muted', dir: 'auto' }, w.groupName),
+          h('div', { class: 'muted small' }, w.lastSync ? `آخر تحديث من الجروب: ${fmtDateTime(w.lastSync)} · يتجدد كل ${w.syncMinutes} دقيقة` : `يتجدد كل ${w.syncMinutes} دقيقة`),
           h('p', { style: 'margin-top:10px' }, 'امسح الرمز بكاميرا جوالك لتفتح محادثة المساعد على واتساب، واكتب «تحديث» لتحصل على آخر الواجبات.'),
           qr,
           h('a', { class: 'btn primary block', href: w.link, target: '_blank', rel: 'noopener', style: btnStyle }, 'افتح واتساب'),

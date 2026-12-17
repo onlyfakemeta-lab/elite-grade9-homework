@@ -229,7 +229,7 @@ app.get('/api/wa', needUser, wrap(async (req, res) => {
   if (!num) return res.json({ enabled: false });
   const link = waLink(num);
   const svg = await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-  res.json({ enabled: true, link, svg, groupName: await getSetting('group_name', ''), groupInvite: await getSetting('group_invite', '') || null });
+  res.json({ enabled: true, link, svg, groupName: await getSetting('group_name', ''), groupInvite: await getSetting('group_invite', '') || null, lastSync: await getSetting('last_import_at', '') || null, syncMinutes: 30 });
 }));
 
 app.get('/api/reminders/preview', needUser, wrap(async (req, res) => {

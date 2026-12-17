@@ -81,7 +81,7 @@ async function start() {
   });
 }
 
-const every = Math.max(5, Number(process.env.SYNC_MINUTES) || 10) * 60000;
+const every = Math.max(5, Number(process.env.SYNC_MINUTES) || 30) * 60000;
 timer = setInterval(() => flush().catch(() => {}), every);
 
 http.createServer((req, res) => {

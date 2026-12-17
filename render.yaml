@@ -51,4 +51,4 @@ services:
       - key: ADMIN_TOKEN
         sync: false              # same value as the app's ADMIN_TOKEN
       - key: SYNC_MINUTES
-        value: "10"
+        value: "30"
