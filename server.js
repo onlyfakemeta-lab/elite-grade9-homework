@@ -1,5 +1,6 @@
 'use strict';
 const path = require('path');
+const crypto = require('crypto');
 const express = require('express');
 const QRCode = require('qrcode');
 const db = require('./lib/db');
@@ -11,7 +12,7 @@ const reminders = require('./lib/reminders');
 const { q, one, getSetting, setSetting } = db;
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '4mb' })); // Vercel request bodies are capped at ~4.5MB
+app.use(express.json({ limit: '4mb', verify: (req, res, buf) => { req.rawBody = buf; } })); // Vercel request bodies are capped at ~4.5MB
 
 // Serverless (Vercel): initialise the DB lazily on the first request of each cold start.
 const ON_VERCEL = !!process.env.VERCEL;
@@ -58,7 +59,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true, memoryDb: db.inMemory 
 
 app.get('/api/config', wrap(async (req, res) => {
   const num = await getSetting('wa_number', '');
-  res.json({ price: PRICE, currency: 'ليرة', trialDays: TRIAL_DAYS, waEnabled: !!num, aiEnabled: ai.aiEnabled(), geminiVoice: ai.geminiEnabled() });
+  res.json({ price: PRICE, currency: 'ليرة', trialDays: TRIAL_DAYS, waEnabled: !!num, refreshMinutes: 10, aiEnabled: ai.aiEnabled(), geminiVoice: ai.geminiEnabled() });
 }));
 
 // ---------- register / login -------------------------------------------------
@@ -213,7 +214,7 @@ app.get('/api/teachers', needUser, wrap(async (req, res) => {
   res.json({ teachers: rows });
 }));
 
-const WA_TEXT = 'السلام عليكم، هاد واجب بدي أحوّله للمساعد:\n';
+const WA_TEXT = 'السلام عليكم، بدي آخر الواجبات';
 function waLink(num) { return `https://wa.me/${num}?text=${encodeURIComponent(WA_TEXT)}`; }
 function cleanWaNumber(raw) {
   const s = String(raw || '').trim();
@@ -228,13 +229,71 @@ app.get('/api/wa', needUser, wrap(async (req, res) => {
   if (!num) return res.json({ enabled: false });
   const link = waLink(num);
   const svg = await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-  res.json({ enabled: true, link, svg });
+  res.json({ enabled: true, link, svg, groupName: await getSetting('group_name', ''), groupInvite: await getSetting('group_invite', '') || null });
 }));
 
 app.get('/api/reminders/preview', needUser, wrap(async (req, res) => {
   const all = await homeworkFor(req.user.id);
   const pending = all.filter(h => !h.done).map(h => ({ title: h.title, subject: h.subject, due_date: h.due }));
   res.json({ preview: reminders.buildPreview(req.user, pending), provider: { name: reminders.provider.name, configured: reminders.provider.configured } });
+}));
+
+
+// ---------- WhatsApp Business (official Cloud API) bot -----------------------------------------
+// Students message the app's dedicated number; the bot answers with the latest APPROVED homework.
+// It never reads any group: group content only enters through the admin's manual export + approval.
+const WA_API = process.env.WA_API_BASE || 'https://graph.facebook.com/v21.0';
+
+async function waSend(to, body) {
+  const token = process.env.WA_ACCESS_TOKEN, id = process.env.WA_PHONE_NUMBER_ID;
+  if (!token || !id) { console.warn('[wa] WA_ACCESS_TOKEN / WA_PHONE_NUMBER_ID not set; reply not sent'); return false; }
+  try {
+    const r = await fetch(`${WA_API}/${id}/messages`, {
+      method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: body.slice(0, 3800) } }),
+    });
+    if (!r.ok) console.error('[wa] send failed', r.status, (await r.text()).slice(0, 200));
+    return r.ok;
+  } catch (e) { console.error('[wa] send error', e.message); return false; }
+}
+
+async function botReply(text, appUrl) {
+  const rows = await q(`select subject, title, due_date from homework where status = 'approved' order by due_date, id`);
+  const group = await getSetting('group_name', '');
+  const lines = rows.map((h, i) => `${i + 1}) ${h.subject}: ${h.title}${h.due_date ? ` (الموعد ${h.due_date.slice(8)}/${h.due_date.slice(5, 7)})` : ''}`);
+  const list = rows.length ? lines.join('\n') : 'لا توجد واجبات منشورة حالياً.';
+  const header = `واجبات ${group || 'الصف التاسع'} — آخر تحديث ${new Date().toISOString().slice(11, 16)} UTC`;
+  const wantsAi = process.env.WA_BOT_AI === '1' && ai.aiEnabled() && !/^\s*(تحديث|واجبات|الواجبات|refresh|hi|مرحبا|ابدأ|start)?\s*$/i.test(text) && !/آخر الواجبات|اخر الواجبات/.test(text);
+  if (wantsAi) {
+    const pending = rows.map((h, i) => ({ id: i, subject: h.subject, title: h.title, details: h.title, due_date: h.due_date }));
+    const ctx = { user: { name: 'الطالب', gender: 'boy', streak: 0, last_subject: null }, pending, doneCount: 0, access: { status: 'subscribed', daysLeft: 0 } };
+    return await ai.reply(ctx, [], text);
+  }
+  return `${header}\n\n${list}\n\nللشرح الكامل والمساعد الذكي افتح التطبيق: ${appUrl}\nاكتب «تحديث» في أي وقت لتحصل على القائمة.`;
+}
+
+app.get('/api/wa/webhook', (req, res) => {
+  const ok = req.query['hub.mode'] === 'subscribe' && process.env.WA_VERIFY_TOKEN && req.query['hub.verify_token'] === process.env.WA_VERIFY_TOKEN;
+  if (!ok) return res.sendStatus(403);
+  res.status(200).send(String(req.query['hub.challenge'] || ''));
+});
+
+app.post('/api/wa/webhook', wrap(async (req, res) => {
+  const secret = process.env.WA_APP_SECRET;
+  if (!secret) return res.sendStatus(503); // refuse to run unauthenticated
+  const given = String(req.headers['x-hub-signature-256'] || '');
+  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(req.rawBody || Buffer.alloc(0)).digest('hex');
+  const a = Buffer.from(given), b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.sendStatus(401);
+  const appUrl = process.env.APP_URL || `https://${req.headers.host}`;
+  const msgs = [];
+  for (const e of (req.body.entry || [])) for (const c of (e.changes || [])) for (const m of ((c.value && c.value.messages) || [])) msgs.push(m);
+  for (const m of msgs.slice(0, 5)) {
+    if (!m.from) continue;
+    const text = m.type === 'text' && m.text ? String(m.text.body || '').slice(0, 500) : '';
+    await waSend(m.from, await botReply(text, appUrl)); // the phone number is used only to reply; it is never stored
+  }
+  res.sendStatus(200);
 }));
 
 // ---------- admin ---------------------------------------------------------------
@@ -254,6 +313,7 @@ async function adminOverview() {
   return {
     groupName: await getSetting('group_name', ''), remindEvery: every, lastImportAt: last || null, nextDue, overdue,
     waNumber: num, pendingCount: pending.length,
+    groupInvite: await getSetting('group_invite', ''),
     waLink: num ? waLink(num) : null,
     waSvg: num ? await QRCode.toString(waLink(num), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) : null,
     aiProvider: ai.geminiEnabled() ? 'gemini' : ai.claudeEnabled() ? 'claude' : null,
@@ -270,6 +330,11 @@ admin.post('/settings', wrap(async (req, res) => {
     const v = Number(b.remindEvery);
     if (![30, 60].includes(v)) return res.status(400).json({ message: 'اختر 30 أو 60 دقيقة.' });
     await setSetting('remind_every', v);
+  }
+  if (b.groupInvite !== undefined) {
+    const v = String(b.groupInvite).trim();
+    if (v && !/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/.test(v)) return res.status(400).json({ message: 'رابط دعوة الجروب غير صحيح. يجب أن يبدأ بـ https://chat.whatsapp.com/' });
+    await setSetting('group_invite', v);
   }
   if (b.waNumber !== undefined) {
     const n = cleanWaNumber(b.waNumber);

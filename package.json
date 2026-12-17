@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/parser.test.js"
+    "test": "node --test test/parser.test.js test/wa-bot.test.js"
   },
   "dependencies": {
     "express": "^5.3.0",

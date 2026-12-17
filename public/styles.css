@@ -29,7 +29,8 @@ h2{font-size:1.15rem} h3{font-size:1rem}
 /* buttons */
 .btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 16px;font-weight:600;min-height:44px}
 .btn:active{transform:scale(.98)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+a.btn{color:var(--ink)}
+.btn.primary,a.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.primary:hover{background:var(--accent-d)}
 .btn.ghost{background:transparent}
 .btn.danger{color:var(--bad);border-color:#f2c7c2}

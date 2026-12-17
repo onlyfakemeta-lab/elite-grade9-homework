@@ -92,7 +92,7 @@ async function loadData() {
   try {
     if (S.me.access.allowed) {
       const [hw, hist] = await Promise.all([api('/homework'), api('/history')]);
-      S.hw = hw.homework; S.me = hw.user;
+      S.hw = hw.homework; S.me = hw.user; S.lastSync = new Date();
       S.chat = hist.messages.map(m => ({ role: m.role, content: m.content }));
     }
   } catch (_) { /* handled in api */ }
@@ -300,7 +300,7 @@ function Shell() {
     bar.replaceChildren(...TABS.map(t => h('button', { class: 'tab' + (S.tab === t.id ? ' on' : ''), onclick: () => go(t.id), 'aria-label': t.label },
       t.id === 'bear' ? bearImg('') : icon(t.ic), h('span', null, t.label),
       t.id === 'hw' && pending().length ? h('span', { class: 'badge' }, pending().length) : null)));
-    fab.classList.toggle('hidden', S.tab === 'bear' || S.tab === 'admin');
+    fab.classList.toggle('hidden', ['bear', 'admin', 'wa'].includes(S.tab));
   }
   function draw() { drawBar(); content.replaceChildren(TabContent()); window.scrollTo(0, 0); }
   window.__go = (t) => { S.tab = t; draw(); syncHw(); };
@@ -668,7 +668,9 @@ function HomeworkTab() {
     const groups = {};
     list.forEach(x => (groups[x.subject] = groups[x.subject] || []).push(x));
     root.replaceChildren(
-      h('h2', null, 'الواجبات'),
+      h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'الواجبات'),
+        h('span', { class: 'small muted' }, S.lastSync ? `آخر تحديث ${S.lastSync.toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}` : ''),
+        h('button', { class: 'btn sm', onclick: () => syncHw(true) }, 'تحديث')),
       h('div', { class: 'chips' }, [['all', 'الكل'], ['todo', 'غير منجز'], ['done', 'منجز']].map(([k, l]) => h('button', { class: 'chip' + (S.filterStat === k ? ' on' : ''), onclick: () => { S.filterStat = k; draw(); } }, l))),
       h('div', { class: 'chips' }, subjects.map(s => h('button', { class: 'chip' + (S.filterSubj === s ? ' on' : ''), onclick: () => { S.filterSubj = s; draw(); } }, s))),
       !list.length && h('div', { class: 'card muted', style: 'text-align:center' }, S.hw.length ? 'ما في واجبات بهالفلتر.' : 'ما في واجبات منشورة حالياً.'),
@@ -722,13 +724,18 @@ function WhatsAppTab() {
         root.replaceChildren(h('h2', null, 'واتساب'), h('div', { class: 'card', style: 'text-align:center' }, h('p', null, 'رقم واتساب التطبيق لسا ما تفعّل.'), h('p', { class: 'muted small' }, 'رح يظهر هون رمز QR وزر الفتح بمجرد ما تفعّل الإدارة الرقم.')));
         return;
       }
-      const qr = h('div', { class: 'qrbox', role: 'img', 'aria-label': 'رمز QR لفتح واتساب' });
+      const qr = h('div', { class: 'qrbox', role: 'img', 'aria-label': 'رمز QR لفتح محادثة المساعد على واتساب' });
       qr.innerHTML = w.svg; // generated server-side from our own wa.me link
+      const btnStyle = 'display:flex;align-items:center;justify-content:center;text-decoration:none';
       root.replaceChildren(h('h2', null, 'واتساب'),
         h('div', { class: 'card', style: 'text-align:center' },
-          h('p', null, 'عندك واجب جديد؟ ابعته على واتساب التطبيق وبيوصل للإدارة لتنشره.'),
-          qr, h('p', { class: 'muted small' }, 'امسح الرمز بكاميرا جوال ثاني، أو اضغط الزر من جوالك.'),
-          h('a', { class: 'btn primary block', href: w.link, target: '_blank', rel: 'noopener', style: 'display:flex;align-items:center;justify-content:center;text-decoration:none' }, 'افتح واتساب')));
+          h('div', { style: 'font-weight:800;font-size:1.1rem' }, 'مساعد Elite'),
+          w.groupName && h('div', { class: 'muted', dir: 'auto' }, w.groupName),
+          h('p', { style: 'margin-top:10px' }, 'امسح الرمز بكاميرا جوالك لتفتح محادثة المساعد على واتساب، واكتب «تحديث» لتحصل على آخر الواجبات.'),
+          qr,
+          h('a', { class: 'btn primary block', href: w.link, target: '_blank', rel: 'noopener', style: btnStyle }, 'افتح واتساب'),
+          w.groupInvite && h('a', { class: 'btn block', href: w.groupInvite, target: '_blank', rel: 'noopener', style: btnStyle + ';margin-top:10px' }, `انضم إلى جروب ${w.groupName || 'الصف'}`)),
+        h('div', { class: 'note info small' }, 'الواجبات تُحدَّث من الجروب كل فترة بعد مراجعة الإدارة. في التطبيق تتحدّث القائمة تلقائياً كل 10 دقائق.'));
     } catch (e) { root.append(h('div', { class: 'note bad' }, e.message)); }
   })();
   return root;
@@ -913,7 +920,7 @@ function shrink(file) {
 }
 
 function AdSettings(body, ov, redraw) {
-  const f = { groupName: ov.groupName, remindEvery: ov.remindEvery, waNumber: ov.waNumber ? '+' + ov.waNumber : '' };
+  const f = { groupName: ov.groupName, remindEvery: ov.remindEvery, waNumber: ov.waNumber ? '+' + ov.waNumber : '', groupInvite: ov.groupInvite || '' };
   const msg = h('div');
   body.append(h('form', { class: 'card', onsubmit: async e => {
     e.preventDefault();
@@ -926,6 +933,7 @@ function AdSettings(body, ov, redraw) {
     h('select', { class: 't', onchange: e => { f.remindEvery = Number(e.target.value); } }, [30, 60].map(m => h('option', { value: m, selected: m === f.remindEvery }, `كل ${m} دقيقة`))),
     h('div', { class: 'kv', style: 'margin-top:10px' }, h('span', { class: 'muted' }, 'آخر استيراد'), h('b', null, fmtDateTime(ov.lastImportAt))),
     h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'موعد التصدير التالي'), h('b', { style: ov.overdue ? 'color:var(--bad)' : '' }, ov.nextDue ? fmtDateTime(ov.nextDue) : '—')),
+    h('label', { class: 'f' }, 'رابط دعوة الجروب (يظهر للطلاب زر «انضم»)'), h('input', { class: 't', dir: 'ltr', placeholder: 'https://chat.whatsapp.com/…', value: f.groupInvite, oninput: e => { f.groupInvite = e.target.value; } }),
     h('h3', { style: 'margin-top:18px' }, 'واتساب التطبيق'),
     h('div', { class: 'note warn' }, 'هذا الرقم سيظهر لجميع الطلاب (رابط ورمز QR). لا تستخدم رقماً شخصياً، استخدم رقماً مخصصاً للتطبيق.'),
     h('label', { class: 'f' }, 'الرقم بالصيغة الدولية'), h('input', { class: 't', dir: 'ltr', placeholder: '+9639XXXXXXXX', value: f.waNumber, oninput: e => { f.waNumber = e.target.value; } }),
@@ -940,18 +948,19 @@ function AdSettings(body, ov, redraw) {
 
 // Pull the latest published homework (new items approved by admin) when a tab opens / app regains focus.
 let syncing = false;
-async function syncHw() {
-  if (syncing || !S.me || !S.token || !S.me.access.allowed || !['bear', 'hw'].includes(S.tab)) return;
+async function syncHw(force) {
+  if (syncing || !S.me || !S.token || !S.me.access.allowed || (!force && !['bear', 'hw'].includes(S.tab))) return;
   syncing = true;
   try {
     const tab = S.tab;
     const r = await api('/homework');
     const changed = JSON.stringify(r.homework) !== JSON.stringify(S.hw);
-    S.hw = r.homework; S.me = r.user;
-    if (changed && S.tab === tab && !activeCall && window.__redraw) window.__redraw();
+    S.hw = r.homework; S.me = r.user; S.lastSync = new Date();
+    if ((changed || force) && S.tab === tab && !activeCall && window.__redraw) window.__redraw();
   } catch (_) { /* offline or auth: ignore */ } finally { syncing = false; }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncHw(); });
+setInterval(() => { if (document.visibilityState === 'visible') syncHw(); }, 10 * 60 * 1000); // auto-refresh every 10 minutes
 
 // ---------- boot ----------------------------------------------------------------------------------------------------------
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.deferredInstall = e; });

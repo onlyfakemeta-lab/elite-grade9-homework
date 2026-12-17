@@ -35,3 +35,9 @@ node scripts/make-icons.js     # يعيد توليد أيقونات التثبي
 - `GEMINI_API_KEY` (من Google AI Studio): نص + فهم الصوت + نطق عربي من الخادم (يعمل على كل الأجهزة).
 - بدونه: يُستخدم `ANTHROPIC_API_KEY` للنص فقط، وإلا ردود محلية محدودة. الصوت يرجع لميكروفون ونطق المتصفح.
 - اختياري: `GEMINI_MODEL` (الافتراضي `gemini-flash-latest`)، `GEMINI_TTS_MODEL`، `GEMINI_VOICE`.
+
+## بوت واتساب الرسمي (Cloud API)
+متغيرات البيئة: `WA_VERIFY_TOKEN` (أي نص تختاره)، `WA_APP_SECRET`، `WA_ACCESS_TOKEN`، `WA_PHONE_NUMBER_ID`.
+في Meta for Developers ← WhatsApp ← Configuration: Callback URL = `https://<الموقع>/api/wa/webhook` والـ Verify token نفسه، واشترك بحقل `messages`.
+الطالب يكتب «تحديث» فيصله آخر واجبات معتمدة. ردود الذكاء الاصطناعي على واتساب معطّلة افتراضياً (`WA_BOT_AI=1` لتفعيلها).
+البوت لا يقرأ أي جروب ولا يخزّن أرقام الهواتف. الرسائل التلقائية كل 10 أو 30 دقيقة من البوت تتطلب قوالب معتمدة وموافقة (غير مفعّلة).

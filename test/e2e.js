@@ -146,12 +146,14 @@ const FAKE_SPEECH = () => {
   await page.fill('input[placeholder="+9639XXXXXXXX"]', '12345'); await page.click('button:has-text("حفظ الإعدادات")');
   await page.waitForSelector('text=رقم واتساب غير صحيح');
   ok(true, 'invalid WA number rejected');
-  await page.fill('input[placeholder="+9639XXXXXXXX"]', '+963 933 000 111'); await page.click('button:has-text("حفظ الإعدادات")');
+  await page.fill('input[placeholder="+9639XXXXXXXX"]', '+963 933 000 111');
+  await page.fill('input[placeholder="https://chat.whatsapp.com/…"]', 'https://chat.whatsapp.com/AbCdEfGhIjKl123456'); await page.click('button:has-text("حفظ الإعدادات")');
   await page.waitForSelector('text=تم الحفظ');
   await page.click('.tab:has-text("واتساب")');
   await page.waitForSelector('.qrbox svg');
   const href = await page.getAttribute('a:has-text("افتح واتساب")', 'href');
   ok(/^https:\/\/wa\.me\/963933000111\?text=/.test(href), 'wa.me link generated: ' + href.slice(0, 40));
+  ok(await page.isVisible('text=Grade 9 Boys') && await page.isVisible('a:has-text("انضم إلى جروب")'), 'WhatsApp tab: group name under assistant name + join-group button');
   await page.screenshot({ path: `${OUT}/m7-wa.png` });
 
   // --- account / logout / login / duplicate email ---
