@@ -331,7 +331,7 @@ async function adminOverview() {
     link: await linkInfo(), autoPublish: (await getSetting('auto_publish', '0')) === '1',
     aiProvider: ai.activeProvider(), voiceOn: ai.voiceEnabled(),
     sttProvider: ai.groqEnabled() ? 'Groq' : ai.openaiEnabled() ? 'OpenAI' : ai.geminiEnabled() ? 'Gemini' : null,
-    ttsProvider: ai.elevenlabsEnabled() ? 'ElevenLabs' : ai.openaiEnabled() ? 'OpenAI' : ai.geminiEnabled() ? 'Gemini' : null,
+    ttsProvider: ai.groqEnabled() ? 'Groq' : ai.elevenlabsEnabled() ? 'ElevenLabs' : ai.openaiEnabled() ? 'OpenAI' : ai.geminiEnabled() ? 'Gemini' : null,
     aiEnabled: ai.aiEnabled(), memoryDb: db.inMemory,
   };
 }
